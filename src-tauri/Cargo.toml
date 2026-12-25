@@ -1,6 +1,6 @@
 [package]
 name = "muux"
-version = "1.0.0"
+version = "1.0.1"
 description = "Muux — player de música"
 edition = "2021"
 

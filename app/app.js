@@ -3262,7 +3262,7 @@ function paintDiscordStatus() {
   const el = $("#discord-status");
   if (!el) return;
   const bridge = discordBridge();
-  const label = !discordAvailable() ? "Só no computador"
+  const label = !discordAvailable() ? "Disponível apenas no PC"
     : discordStatus === "connected" && discordPresenceError
       ? discordPresenceError
     : discordStatus === "connected" && discordPresenceAccepted
@@ -4277,7 +4277,7 @@ function pauseListenLocally() {
     loadToken += 1;
     clearWatchdogs();
     engineStop();
-  } else enginePause();
+  } else enginePause("pausa individual do Ouvir junto");
   updatePlayerUi();
   publishListenState(); // anfitrião publica a sala tocando
   toast("Pausado só aqui. A sala continua.");
@@ -4317,12 +4317,12 @@ function userPlay() {
   listenRoomClock = null;
   enginePlay();
 }
-function userPause() {
+function userPause(source = "controles de mídia") {
   if (listenInRoom() && !listenLocalPaused && listenRoomPlaying()) {
     pauseListenLocally();
     return;
   }
-  enginePause();
+  enginePause(source);
 }
 // Buscar posição é compartilhado: vale para a sala toda. Arrastar
 // a barra manda no máximo um comando por respiro, com o último
@@ -4598,7 +4598,7 @@ function applyListenState(state) {
   applyingListenState = true;
   try {
     if (plan.action === "pause") {
-      if (isPlaying()) enginePause();
+      if (isPlaying()) enginePause("sala do Ouvir junto pausada");
       return;
     }
     if (plan.action === "load") {
@@ -4627,7 +4627,7 @@ function applyListenState(state) {
     }
     if (plan.seekTo !== null && !playLoading) engineSeek(plan.seekTo);
     if (plan.playing && !isPlaying() && !playLoading) enginePlay();
-    if (!plan.playing && isPlaying()) enginePause();
+    if (!plan.playing && isPlaying()) enginePause("sala do Ouvir junto pausada");
     if (!plan.playing) store.position = Math.floor(plan.position);
   } finally {
     applyingListenState = false;
@@ -5238,13 +5238,14 @@ function renderSettingsPage(section = settingsSection, { push = false } = {}) {
     : globalThis.Capacitor ? "mobile" : "web";
   const onPlatform = (pref) => prefVisibleOn(pref, platform);
   const bridge = discordBridge();
-  const toggle = (id, label, desc, value, main = false) => `
-    <div class="settings-line${main ? " is-main" : ""}">
+  const discordBlocked = !bridge; // mobile/web: só no PC
+  const toggle = (id, label, desc, value, main = false, disabled = false) => `
+    <div class="settings-line${main ? " is-main" : ""}${disabled ? " is-disabled" : ""}">
       <div class="settings-line-text">
         <span class="settings-line-label" id="${id}-label">${label}</span>
         ${desc ? `<span class="settings-line-desc">${desc}</span>` : ""}
       </div>
-      <button type="button" class="switch" role="switch" id="${id}"
+      <button type="button" class="switch" role="switch" id="${id}"${disabled ? " disabled" : ""}
         aria-checked="${value ? "true" : "false"}" aria-labelledby="${id}-label">
         <span class="switch-thumb"></span>
       </button>
@@ -5272,16 +5273,17 @@ function renderSettingsPage(section = settingsSection, { push = false } = {}) {
       <div class="discord-layout">
         <div class="discord-controls">
           ${toggle("discord-enabled", "Mostrar o que estou ouvindo",
-            "Ocultar limpa a presença na hora.", d.enabled, true)}
+            discordBlocked ? "Disponível apenas no PC." : "Ocultar limpa a presença na hora.",
+            d.enabled, true, discordBlocked)}
 
           <div class="settings-group">
             <h3>Conexão</h3>
             <div class="settings-connect">
-              <button type="button" class="btn-connect" id="discord-connect">Conectar</button>
+              <button type="button" class="btn-connect" id="discord-connect"${discordBlocked ? " disabled" : ""}>Conectar</button>
             </div>
             ${bridge
               ? `<p class="settings-help">Conecta direto com o Discord aberto neste computador, sem login e sem abrir o navegador. Aparece com uma música tocando e o compartilhamento de atividade ligado no Discord (Privacidade de atividade).</p>`
-              : `<p class="settings-help">No celular não dá para mostrar a presença — o Discord do celular não aceita. Funciona no computador, com o Discord aberto lá.</p>`}
+              : `<p class="settings-help">Disponível apenas no PC, com o Discord aberto lá.</p>`}
             <p class="settings-help" id="discord-diag" role="status"></p>
             <details class="settings-more">
               <summary>Como funciona ${icon("chevron-down", 16)}</summary>
@@ -5296,27 +5298,27 @@ function renderSettingsPage(section = settingsSection, { push = false } = {}) {
             <h3>Layout do card</h3>
             <div class="settings-grid">
               <label class="settings-field"><span>Linha 1</span>
-                <input type="text" id="discord-details" maxlength="128" value="${esc(d.detailsTemplate)}"></label>
+                <input type="text" id="discord-details" maxlength="128"${discordBlocked ? " disabled" : ""} value="${esc(d.detailsTemplate)}"></label>
               <label class="settings-field"><span>Linha 2</span>
-                <input type="text" id="discord-state" maxlength="128" value="${esc(d.stateTemplate)}"></label>
+                <input type="text" id="discord-state" maxlength="128"${discordBlocked ? " disabled" : ""} value="${esc(d.stateTemplate)}"></label>
             </div>
             <div class="var-chips" aria-label="Inserir variável na linha selecionada">
               <span>Inserir:</span>
-              <button type="button" class="var-chip" data-var="{titulo}">{titulo}</button>
-              <button type="button" class="var-chip" data-var="{artista}">{artista}</button>
-              <button type="button" class="var-chip" data-var="{album}">{album}</button>
+              <button type="button" class="var-chip"${discordBlocked ? " disabled" : ""} data-var="{titulo}">{titulo}</button>
+              <button type="button" class="var-chip"${discordBlocked ? " disabled" : ""} data-var="{artista}">{artista}</button>
+              <button type="button" class="var-chip"${discordBlocked ? " disabled" : ""} data-var="{album}">{album}</button>
             </div>
-            ${toggle("discord-cover", "Capa do álbum", "", d.showCover)}
+            ${toggle("discord-cover", "Capa do álbum", "", d.showCover, false, discordBlocked)}
             ${toggle("discord-timestamps", "Tempo decorrido e restante",
-              "Barra de progresso no card.", d.showTimestamps)}
-            ${toggle("discord-paused", "Continuar mostrando quando pausado", "", d.showWhenPaused)}
+              "Barra de progresso no card.", d.showTimestamps, false, discordBlocked)}
+            ${toggle("discord-paused", "Continuar mostrando quando pausado", "", d.showWhenPaused, false, discordBlocked)}
             <details class="settings-more settings-button-group" ${d.buttonLabel || d.buttonUrl ? "open" : ""}>
               <summary>Botão no card <span class="muted">(opcional)</span> ${icon("chevron-down", 16)}</summary>
               <div class="settings-grid">
                 <label class="settings-field"><span>Texto do botão</span>
-                  <input type="text" id="discord-button-label" maxlength="32" value="${esc(d.buttonLabel)}"></label>
+                  <input type="text" id="discord-button-label" maxlength="32"${discordBlocked ? " disabled" : ""} value="${esc(d.buttonLabel)}"></label>
                 <label class="settings-field"><span>Link (https://)</span>
-                  <input type="url" id="discord-button-url" value="${esc(d.buttonUrl)}"></label>
+                  <input type="url" id="discord-button-url"${discordBlocked ? " disabled" : ""} value="${esc(d.buttonUrl)}"></label>
               </div>
             </details>
           </div>
@@ -6851,6 +6853,14 @@ let streamRetried = false;
 // Um slot único esconderia o que houve com o
 // stream antes da última linha. Sem URL completa nem token.
 const diagLog = createDiagLog(8);
+// Motivo de cada pausa em Bugs: quem chamou pause. Pausa sem
+// comando do app (evento pause sem nota recente) é do sistema —
+// foco de áudio roubado, por exemplo — e fica registrada assim.
+let lastPauseNoteAt = 0;
+function notePause(reason) {
+  lastPauseNoteAt = Date.now();
+  playerDiag(`pausa: ${reason} em “${currentTrack()?.title || "?"}”`);
+}
 function playerDiag(text) {
   diagLog.push(text);
   const level = /falh|erro|recus|não tocou|não começou|sem resposta|onError/i.test(text)
@@ -6931,6 +6941,10 @@ el.addEventListener("playing", () => {
 });
 el.addEventListener("pause", () => {
   if (el !== audioEl || engine !== "audio" || !currentTrack()) return;
+  if (Date.now() - lastPauseNoteAt > 1500 && !audioEl.ended) {
+    lastPauseNoteAt = Date.now();
+    playerDiag(`pausa sem comando do app (sistema/foco de áudio) em “${currentTrack().title}”`);
+  }
   if (audioEl.dataset.videoId === currentTrack().videoId && audioEl.readyState > 0) {
     playLoading = false;
   }
@@ -7400,7 +7414,8 @@ function enginePlay() {
   refreshWakeLock();
   publishListenStateSoon();
 }
-function enginePause() {
+function enginePause(reason = "app") {
+  notePause(reason);
   playLoading = false;
   if (engine === "audio") audioEl.pause();
   else if (engine === "iframe") ytPause();
@@ -9044,7 +9059,7 @@ function togglePlay() {
     return;
   }
   if (engine === "audio") {
-    if (audioEl.paused) enginePlay(); else enginePause();
+    if (audioEl.paused) enginePlay(); else enginePause("botão play/pause");
   } else if (engine === "iframe" && ytReady) {
     const state = ytState();
     if (state === 1) ytPause();
@@ -11674,18 +11689,18 @@ if ("mediaSession" in navigator) {
     catch { /* nem todo navegador suporta */ }
   };
   on("play", () => userPlay());
-  on("pause", () => userPause());
+  on("pause", () => userPause("MediaSession do sistema"));
   on("nexttrack", () => next(true));
   on("previoustrack", prev);
   on("seekto", (d) => { if (d.seekTime != null) userSeek(d.seekTime); });
   on("seekbackward", (d) => userSeek(engineTime() - (d.seekOffset || 10)));
   on("seekforward", (d) => userSeek(engineTime() + (d.seekOffset || 10)));
-  on("stop", () => userPause());
+  on("stop", () => userPause("MediaSession do sistema (parar)"));
 }
 // Controles da notificação/MediaSession do Android chegam aqui.
 globalThis.Capacitor?.Plugins?.MuuxLogin?.addListener?.("mediaAction", (ev) => {
   if (ev?.action === "play") userPlay();
-  else if (ev?.action === "pause") userPause();
+  else if (ev?.action === "pause") userPause("notificação/controles do Android");
   else if (ev?.action === "next") next(true);
   else if (ev?.action === "prev") prev();
   else if (ev?.action === "seek" && Number.isFinite(ev.position)) userSeek(ev.position);

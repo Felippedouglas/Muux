@@ -32,8 +32,8 @@ test("mobile sem token/gateway, seção explica e não finge", () => {
   assert.doesNotMatch(read("../app/sw.js"), /discord-gateway/);
   const plugin = read("../plugins/muux-login/android/src/main/java/com/felippedouglas/muux/login/MuuxLoginPlugin.java");
   assert.doesNotMatch(plugin, /discordLogin|discordLogout/);
-  assert.match(app, /Só no computador/);
-  assert.match(app, /No celular não dá para mostrar a presença/);
+  assert.match(app, /Disponível apenas no PC/);
+  assert.match(app, /Disponível apenas no PC, com o Discord aberto lá/);
   assert.match(app, /sem login e sem abrir o navegador/);
 });
 

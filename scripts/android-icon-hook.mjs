@@ -20,7 +20,7 @@ if (!fs.existsSync(res)) {
   process.exit(0);
 }
 
-// Infinito oficial (app/icon.svg) em viewport 512, escalado para o
+// Infinito oficial (src-tauri/icons/icon.png) em viewport 512, escalado para o
 // canvas adaptive de 108 com zona segura central.
 const FOREGROUND = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -60,6 +60,11 @@ function write(rel, content) {
 
 const written = [
   write("drawable/ic_launcher_foreground.xml", FOREGROUND),
+  // O template do Capacitor traz drawable-v24/ic_launcher_foreground.xml
+  // com o robô padrão do Android, e recurso com qualificador v24 vence
+  // o drawable/ puro em qualquer aparelho atual: sem sobrescrever
+  // aqui, o ícone sai fundo vermelho com o robô branco do template.
+  write("drawable-v24/ic_launcher_foreground.xml", FOREGROUND),
   write("mipmap-anydpi-v26/ic_launcher.xml", ADAPTIVE),
   write("mipmap-anydpi-v26/ic_launcher_round.xml", ADAPTIVE),
   write("values/ic_launcher_background.xml", BACKGROUND),

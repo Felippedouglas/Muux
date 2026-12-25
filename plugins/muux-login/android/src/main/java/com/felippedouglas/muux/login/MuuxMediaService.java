@@ -10,9 +10,6 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -45,8 +42,6 @@ public class MuuxMediaService extends Service {
 
     private MediaSession session;
     private PowerManager.WakeLock wakeLock;
-    private AudioManager audioManager;
-    private AudioFocusRequest focusRequest;
     private String title = "";
     private String artist = "";
     private String album = "";
@@ -84,7 +79,6 @@ public class MuuxMediaService extends Service {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Muux:playback");
             wakeLock.setReferenceCounted(false);
         }
-        audioManager = getSystemService(AudioManager.class);
     }
 
     private void dispatch(String action, double positionSeconds) {
@@ -123,7 +117,12 @@ public class MuuxMediaService extends Service {
             startForeground(NOTIF_ID, notification);
         }
         if (playing) {
-            requestFocus();
+            // NÃO pedir foco de áudio aqui: quem toca é o <audio> do
+            // WebView, que já detém o foco. Pedir de novo no serviço
+            // (a cada mediaUpdate, com listener novo) roubava o foco
+            // do próprio WebView e a música pausava em menos de 1s,
+            // toda vez que o usuário despausava. Perda de foco para
+            // outro app continua pausando pelo próprio WebView.
             if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
         } else if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
@@ -131,28 +130,6 @@ public class MuuxMediaService extends Service {
         return START_STICKY;
     }
 
-    private void requestFocus() {
-        if (audioManager == null) return;
-        AudioManager.OnAudioFocusChangeListener listener = change -> {
-            if (change == AudioManager.AUDIOFOCUS_LOSS
-                    || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                dispatch("pause", -1);
-            }
-        };
-        if (Build.VERSION.SDK_INT >= 26) {
-            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build())
-                    .setOnAudioFocusChangeListener(listener)
-                    .build();
-            audioManager.requestAudioFocus(focusRequest);
-        } else {
-            audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC,
-                    AudioManager.AUDIOFOCUS_GAIN);
-        }
-    }
 
     private void fetchArtwork(String url) {
         if (url == null || url.isEmpty()) return;
@@ -239,10 +216,6 @@ public class MuuxMediaService extends Service {
     @Override
     public void onDestroy() {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-        if (audioManager != null && focusRequest != null
-                && Build.VERSION.SDK_INT >= 26) {
-            audioManager.abandonAudioFocusRequest(focusRequest);
-        }
         if (session != null) { session.setActive(false); session.release(); }
         super.onDestroy();
     }

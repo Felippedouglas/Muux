@@ -2728,6 +2728,8 @@ img.page-head-backdrop.is-photo {
 }
 .settings-line:first-child { border-top: 0; padding-top: 2px; }
 .settings-line.is-main { padding-bottom: 16px; }
+.settings-line.is-disabled { opacity: 0.55; }
+.settings-line.is-disabled .switch { pointer-events: none; }
 .settings-line-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .settings-line-label { font-size: 15px; }
 .settings-line.is-main .settings-line-label { font-weight: 600; }

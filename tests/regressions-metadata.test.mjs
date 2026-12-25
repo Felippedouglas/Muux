@@ -5,7 +5,7 @@ const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 const pkg = JSON.parse(read("../package.json"));
 
 test("desenvolvedor Muux e versão automática", async () => {
-  assert.equal(pkg.version, "1.0.0");
+  assert.equal(pkg.version, "1.0.1");
   assert.equal(pkg.author.name, "Muux");
   const { MUUX_VERSION } = await import("../app/version.js");
   assert.equal(MUUX_VERSION, pkg.version);
