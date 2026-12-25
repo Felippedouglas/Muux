@@ -63,12 +63,14 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Gerar projeto Android (Capacitor)
         run: |
+          base64 -d app/icon.png.b64 > app/icon.png
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
           sed -i "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle || true
-          # versionCode 10000: maior que o das builds de
-          # desenvolvimento anteriores, para instalar por cima.
-          sed -i "s/versionCode [0-9]*/versionCode 10000/" android/app/build.gradle || true
+          # versionCode derivado da versão (1.0.1 -> 10001), sempre
+          # maior que o da release anterior, para instalar por cima.
+          CODE="$(node -p "const [a,b,c]='$VERSION'.split('.').map(Number); a*10000+b*100+c")"
+          sed -i "s/versionCode [0-9]*/versionCode $CODE/" android/app/build.gradle || true
       - name: Ícone do aplicativo
         run: |
           base64 -d build/icon.png.b64 > /tmp/icon.png
@@ -115,6 +117,8 @@ jobs:
             $b64 = (Get-Content "src-tauri/icons/$n.b64" -Raw) -replace '\s',''
             [IO.File]::WriteAllBytes("src-tauri/icons/$n", [Convert]::FromBase64String($b64))
           }
+          $b64 = (Get-Content "app/icon.png.b64" -Raw) -replace '\s',''
+          [IO.File]::WriteAllBytes("app/icon.png", [Convert]::FromBase64String($b64))
       - name: Gerar instalador NSIS (Tauri)
         run: |
           npm install --no-audit --no-fund
@@ -143,6 +147,7 @@ jobs:
         run: |
           base64 -d src-tauri/icons/icon.png.b64 > src-tauri/icons/icon.png
           base64 -d src-tauri/icons/icon.ico.b64 > src-tauri/icons/icon.ico
+          base64 -d app/icon.png.b64 > app/icon.png
       - name: Gerar AppImage e .deb (Tauri)
         run: |
           npm install --no-audit --no-fund
@@ -165,6 +170,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Empacotar a interface web
         run: |
+          base64 -d app/icon.png.b64 > app/icon.png
           mkdir -p artefatos
           cd app && zip -r "../artefatos/Muux-$VERSION-web.zip" . -x "*.DS_Store"
       - uses: actions/upload-artifact@v7
