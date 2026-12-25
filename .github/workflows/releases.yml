@@ -1,0 +1,205 @@
+name: Release
+
+# Workflow genérico de release do Muux: a versão vem do package.json.
+# Constrói Android, Windows, Linux e o pacote web e publica/atualiza a
+# release v<versão> com todos os artefatos e checksums, usando as notas
+# de docs/NOTAS-<versão>.md. Idempotente: se a release já existir, os
+# artefatos de mesmo nome são substituídos.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  versao:
+    name: Ler versão
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ler.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: ler
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "Versão do package.json: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm test
+      - name: Testes da sonda Python
+        working-directory: server
+        run: python3 -m unittest discover -s tests -v
+
+  android:
+    name: Android (APK)
+    needs: [versao, testes]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.versao.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Gerar projeto Android (Capacitor)
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+          sed -i "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle || true
+      - name: Ícone do aplicativo
+        run: |
+          base64 -d build/icon.png.b64 > /tmp/icon.png
+          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $spec
+            dir="android/app/src/main/res/mipmap-$1"
+            if [ -d "$dir" ] && command -v convert >/dev/null; then
+              convert /tmp/icon.png -resize "${2}x${2}" "$dir/ic_launcher.png" || true
+              convert /tmp/icon.png -resize "${2}x${2}" "$dir/ic_launcher_round.png" || true
+              convert /tmp/icon.png -resize "$(( $2 * 432 / 192 ))x$(( $2 * 432 / 192 ))" "$dir/ic_launcher_foreground.png" || true
+            fi
+          done
+      - name: Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Gerar APK (assinatura de depuração)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Nomear artefato
+        run: |
+          mkdir -p artefatos
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artefatos/Muux-$VERSION-android.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: artefatos/
+          if-no-files-found: error
+
+  windows:
+    name: Windows (instalador)
+    needs: [versao, testes]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Ícone do aplicativo
+        shell: pwsh
+        run: |
+          $b64 = (Get-Content build/icon.png.b64 -Raw) -replace '\s',''
+          [IO.File]::WriteAllBytes("build/icon.png", [Convert]::FromBase64String($b64))
+      - name: Gerar instalador NSIS
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist-electron/*.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux (AppImage e .deb)
+    needs: [versao, testes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Ícone do aplicativo
+        run: base64 -d build/icon.png.b64 > build/icon.png
+      - name: Gerar AppImage e .deb
+        run: npm run dist:linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            dist-electron/*.AppImage
+            dist-electron/*.deb
+          if-no-files-found: error
+
+  web:
+    name: Web/PWA (pacote)
+    needs: [versao, testes]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.versao.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Empacotar a interface web
+        run: |
+          mkdir -p artefatos
+          cd app && zip -r "../artefatos/Muux-$VERSION-web.zip" . -x "*.DS_Store"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: artefatos/
+          if-no-files-found: error
+
+  release:
+    name: Publicar release
+    needs: [versao, android, windows, linux, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.versao.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*"
+          merge-multiple: true
+          path: artefatos
+      - name: Checksums
+        working-directory: artefatos
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Criar ou atualizar a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="v$VERSION"
+          NOTAS="docs/NOTAS-$VERSION.md"
+          if [ ! -f "$NOTAS" ]; then
+            echo "Muux $TAG" > /tmp/notas.md
+            NOTAS=/tmp/notas.md
+          fi
+          mapfile -t ARQUIVOS < <(find artefatos -type f | sort)
+          ls -lh "${ARQUIVOS[@]}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ARQUIVOS[@]}" --clobber
+            gh release edit "$TAG" --title "Muux $TAG" --notes-file "$NOTAS"
+          else
+            gh release create "$TAG" "${ARQUIVOS[@]}" \
+              --title "Muux $TAG" \
+              --notes-file "$NOTAS" \
+              --target "$GITHUB_SHA"
+          fi
