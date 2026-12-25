@@ -45,6 +45,11 @@ pegue o arquivo da sua plataforma:
 | Linux | `Muux_<versão>_amd64.AppImage` ou `Muux_<versão>_amd64.deb` |
 | Web | `Muux-<versão>-web.zip` (interface/PWA) |
 
+A interface web também fica publicada em
+<https://felippedouglas.github.io/Muux/>, atualizada a cada mudança
+nela. No navegador, busca e reprodução podem falhar por CORS (veja
+Limitações); para ouvir, use os aplicativos.
+
 Cada release traz `SHA256SUMS.txt` com as somas de verificação dos
 arquivos.
 
