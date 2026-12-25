@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissões da janela principal do Muux (frontend servido em http://localhost:47821, origem remota para o Tauri)",
+  "windows": [
+    "main"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:47821/*",
+      "http://localhost:47821"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "allow-innertube",
+    "allow-download-audio",
+    "allow-import-fetch",
+    "allow-discord-connect",
+    "allow-discord-activity",
+    "allow-discord-disconnect",
+    "allow-discord-status",
+    "allow-import-login",
+    "allow-import-logout",
+    "allow-listen-host-start",
+    "allow-listen-host-stop",
+    "allow-update-check",
+    "allow-update-download-install",
+    "allow-update-cleanup"
+  ]
+}

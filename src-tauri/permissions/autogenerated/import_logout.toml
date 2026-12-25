@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-logout"
+description = "Enables the import_logout command without any pre-configured scope."
+commands.allow = ["import_logout"]
+
+[[permission]]
+identifier = "deny-import-logout"
+description = "Denies the import_logout command without any pre-configured scope."
+commands.deny = ["import_logout"]

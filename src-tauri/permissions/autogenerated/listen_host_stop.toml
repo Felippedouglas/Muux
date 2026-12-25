@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-listen-host-stop"
+description = "Enables the listen_host_stop command without any pre-configured scope."
+commands.allow = ["listen_host_stop"]
+
+[[permission]]
+identifier = "deny-listen-host-stop"
+description = "Denies the listen_host_stop command without any pre-configured scope."
+commands.deny = ["listen_host_stop"]

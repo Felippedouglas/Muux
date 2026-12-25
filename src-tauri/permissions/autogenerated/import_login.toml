@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-login"
+description = "Enables the import_login command without any pre-configured scope."
+commands.allow = ["import_login"]
+
+[[permission]]
+identifier = "deny-import-login"
+description = "Denies the import_login command without any pre-configured scope."
+commands.deny = ["import_login"]

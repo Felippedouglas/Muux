@@ -1,0 +1,1 @@
+{"appId": "com.felippedouglas.muux", "appName": "Muux", "plugins": {"CapacitorHttp": {"enabled": true}}, "webDir": "app", "server": {"androidScheme": "https"}, "android": {"allowMixedContent": true}}

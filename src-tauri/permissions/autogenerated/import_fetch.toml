@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-fetch"
+description = "Enables the import_fetch command without any pre-configured scope."
+commands.allow = ["import_fetch"]
+
+[[permission]]
+identifier = "deny-import-fetch"
+description = "Denies the import_fetch command without any pre-configured scope."
+commands.deny = ["import_fetch"]

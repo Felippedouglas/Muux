@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-innertube"
+description = "Enables the innertube command without any pre-configured scope."
+commands.allow = ["innertube"]
+
+[[permission]]
+identifier = "deny-innertube"
+description = "Denies the innertube command without any pre-configured scope."
+commands.deny = ["innertube"]

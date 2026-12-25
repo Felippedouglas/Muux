@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Muux — player de música para Windows, Linux, Android e web.">
+  <meta name="theme-color" content="#0a0a0a">
+  <!-- O player incorporado exige Referer válido (sem ele, erro 153):
+       mandar a origem, sem vazar caminho/consulta. -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Muux</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="splash" role="status" aria-label="Muux">
+    <svg class="splash-inf" viewBox="40 130 432 252" aria-hidden="true"><path d="M176 176c-52 0-94 36-94 80s42 80 94 80c70 0 106-160 176-160 52 0 94 36 94 80s-42 80-94 80c-70 0-106-160-176-160Z" transform="translate(-12 0)" fill="none" stroke="#e60914" stroke-width="58" pathLength="100" stroke-dasharray="48.3 2.5 46.7 2.5" stroke-dashoffset="-2.05"/></svg>
+  </div>
+  <div id="net-banner" role="status" aria-live="polite" hidden></div>
+  <!-- Nav do topo (PC): logo, home e busca fora dos painéis.
+       No mobile ela some; a logo fica no topo do conteúdo e a
+       busca mora na pílula da home e na página Explorar. -->
+  <header id="topnav">
+    <button type="button" class="logo" data-view="home" aria-label="Muux — ir para a página inicial"><img class="logo-img" src="symbol.svg" alt="" width="720" height="180" draggable="false"></button>
+    <div class="topbar-center">
+      <button type="button" id="top-home" data-view="home" aria-label="Página inicial" title="Página inicial"><span data-icon="home"></span></button>
+      <form id="top-search" role="search">
+        <span class="search-field-icon" data-icon="search" aria-hidden="true"></span>
+        <label class="sr-only" for="top-search-input">Buscar músicas, álbuns, artistas e playlists</label>
+        <input id="top-search-input" type="search" placeholder="O que você quer ouvir?"
+          autocomplete="off" enterkeyhint="search">
+        <button type="button" id="top-search-clear" class="icon-btn" aria-label="Limpar busca" hidden>
+          <span data-icon="x" aria-hidden="true"></span>
+        </button>
+        <span class="top-search-sep" aria-hidden="true"></span>
+        <button type="button" id="top-explore" data-view="search" aria-label="Explorar" title="Explorar">
+          <span data-icon="compass" aria-hidden="true"></span>
+        </button>
+      </form>
+      <div id="search-suggestions" class="search-suggestions" hidden></div>
+    </div>
+    <button type="button" id="top-user" class="icon-btn nav-settings" aria-label="Abrir menu" title="Menu" aria-haspopup="menu" aria-expanded="false"><span data-icon="user" aria-hidden="true"></span></button>
+  </header>
+
+  <div id="layout">
+    <!-- Barra lateral (PC): só a biblioteca -->
+    <nav id="sidebar" aria-label="Sua biblioteca">
+      <section id="sidebar-library" aria-label="Sua biblioteca" data-drop="library">
+        <div class="library-head" data-library-header>
+          <h2 class="library-title"><span data-icon="library"></span>Sua biblioteca</h2>
+          <button type="button" class="icon-btn" id="sidebar-create-playlist" aria-label="Criar playlist" title="Criar playlist"><span data-icon="plus"></span></button>
+        </div>
+        <div class="chips library-filters" id="sidebar-filters" role="group" aria-label="Filtrar biblioteca"></div>
+        <div id="sidebar-library-list" class="library-list"></div>
+      </section>
+      <div class="sidebar-foot">
+        <p class="version" id="app-version">Muux</p>
+      </div>
+    </nav>
+
+    <main id="main" tabindex="-1">
+      <!-- Topo mobile: só a logo (busca na pílula da home e no
+           Explorar). No PC some: logo/home/busca na nav do topo. -->
+      <header id="topbar">
+        <button type="button" class="logo logo-mobile" data-view="home" aria-label="Muux — ir para a página inicial"><img class="logo-img" src="symbol.svg" alt="" width="720" height="180" draggable="false"></button>
+        <button type="button" id="mobile-user" class="icon-btn nav-settings" aria-label="Abrir menu" title="Menu" aria-haspopup="menu" aria-expanded="false"><span data-icon="user" aria-hidden="true"></span></button>
+      </header>
+      <section id="view" aria-live="polite"></section>
+    </main>
+
+    <!-- Tocando agora (PC largo): no computador o player não maximiza;
+         as informações do expandido moram nesta coluna direita. -->
+    <aside id="now-panel" aria-label="Tocando agora">
+      <div id="now-panel-scroll">
+        <div id="now-panel-empty">
+          <span class="now-panel-empty-icon" data-icon="music-2" aria-hidden="true"></span>
+          <h2>Nada tocando ainda</h2>
+          <p>Encontre algo para ouvir</p>
+          <button type="button" class="btn-primary" id="now-panel-search">
+            <span data-icon="search" aria-hidden="true"></span>Pesquisar
+          </button>
+        </div>
+        <div id="now-panel-track" hidden>
+          <p class="now-panel-label">Tocando agora</p>
+          <div id="now-panel-cover-wrap" draggable="true" data-drag-current="1">
+            <img id="now-panel-cover" alt="" hidden draggable="false">
+            <span id="now-panel-cover-fallback" data-icon="music-2" aria-hidden="true"></span>
+          </div>
+          <div class="now-panel-head">
+            <div id="now-panel-text">
+              <button id="now-panel-title" type="button" draggable="true" data-drag-current="1" data-drag-handle><span class="marquee-inner">Nada tocando</span></button>
+              <span id="now-panel-artist"><span class="marquee-inner"></span></span>
+            </div>
+          </div>
+          <!-- As seções do expandido (letra/artista/sugestões) são
+               movidas para cá no PC; no mobile voltam ao expandido. -->
+          <div id="now-panel-sections"></div>
+        </div>
+      </div>
+      <!-- Fila / letra expandida ocupam a coluna direita no PC largo:
+           abrir troca o conteúdo do painel; fechar (X, Esc ou voltar)
+           retorna ao "Tocando agora" acima. -->
+      <div id="now-panel-side" hidden>
+        <div class="now-panel-side-head">
+          <h2 class="drawer-title" id="now-panel-side-title">Fila</h2>
+          <button id="now-panel-side-close" class="icon-btn" aria-label="Fechar e voltar ao Tocando agora" title="Voltar ao Tocando agora"><span data-icon="x"></span></button>
+        </div>
+        <div id="now-panel-side-body"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Painel de fila / letra -->
+  <div id="drawer-backdrop" hidden></div>
+  <aside id="drawer" hidden aria-label="Fila">
+    <div class="drawer-head">
+      <h2 class="drawer-title" id="drawer-title">Fila</h2>
+      <button id="drawer-close" class="icon-btn" aria-label="Fechar painel"><span data-icon="x"></span></button>
+    </div>
+    <button class="icon-btn" id="lyrics-close" aria-label="Fechar letra" title="Fechar"><span data-icon="chevron-down"></span></button>
+    <div id="drawer-body"></div>
+    <!-- Rodapé da letra em tela cheia (mobile): capa, título,
+         progresso, controles e ações — sem três pontos. -->
+    <div id="lyrics-foot">
+      <div class="lyrics-foot-track">
+        <img id="lyrics-foot-cover" alt="" hidden draggable="false">
+        <span class="lyrics-foot-text">
+          <strong id="lyrics-foot-title">Nada tocando</strong>
+          <span id="lyrics-foot-artist"></span>
+        </span>
+      </div>
+      <div class="lyrics-foot-progress">
+        <span id="lyrics-time-current">0:00</span>
+        <input id="lyrics-progress-input" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progresso da faixa">
+        <span id="lyrics-time-total">0:00</span>
+      </div>
+      <div class="lyrics-foot-controls">
+        <button class="icon-btn" data-t="prev" aria-label="Faixa anterior"><span data-icon="skip-back"></span></button>
+        <button class="play-btn lyrics-foot-play" data-t="play" aria-label="Tocar"><span data-play-icon></span></button>
+        <button class="icon-btn" data-t="next" aria-label="Próxima faixa"><span data-icon="skip-forward"></span></button>
+      </div>
+      <div class="lyrics-foot-actions">
+        <button class="icon-btn" data-open-drawer="queue" aria-label="Abrir fila" title="Fila"><span data-icon="list-music"></span></button>
+        <button class="icon-btn" id="lyrics-sleep-btn" aria-label="Timer para dormir" title="Timer para dormir" aria-haspopup="menu"><span data-icon="timer"></span></button>
+        <button class="icon-btn transport-toggle" data-t="shuffle" aria-label="Aleatório" aria-pressed="false"><span data-icon="shuffle"></span></button>
+        <button class="icon-btn is-active" data-open-drawer="lyrics" aria-label="Letra" title="Letra"><span data-icon="mic"></span></button>
+        <button type="button" class="icon-btn listen-open-btn" data-listen-open aria-label="Ouvir junto" title="Ouvir junto"><span data-icon="users"></span><span class="listen-dot" hidden></span></button>
+        <button class="icon-btn transport-toggle" data-t="repeat" aria-label="Repetir desligado" aria-pressed="false"><span data-repeat-icon></span></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mini player (mobile) / barra de reprodução larga (PC) -->
+  <footer id="player" aria-label="Player">
+    <p id="player-empty"><span data-icon="music-2"></span>Selecione uma música</p>
+    <div id="mini-progress" aria-hidden="true"><div id="mini-progress-fill"></div></div>
+    <div id="player-track">
+      <button id="mini-open" aria-label="Abrir player expandido" aria-expanded="false">
+        <span id="mini-cover-wrap">
+          <img id="mini-cover" alt="" hidden draggable="false">
+          <span id="mini-cover-fallback" data-icon="music-2" aria-hidden="true"></span>
+        </span>
+      </button>
+      <div id="mini-text">
+        <button id="mini-title" type="button" draggable="true" data-drag-current="1" data-drag-handle><span class="marquee-inner">Nada tocando</span></button>
+        <span id="mini-artist"><span class="marquee-inner">Escolha uma música para começar</span></span>
+      </div>
+      <button type="button" class="icon-btn" id="bar-add" aria-label="Adicionar à biblioteca" title="Adicionar à biblioteca" aria-haspopup="menu"><span data-icon="circle-plus"></span></button>
+    </div>
+
+    <div id="player-center">
+      <div id="bar-controls">
+        <button class="icon-btn transport-toggle" data-t="shuffle" aria-label="Aleatório" aria-pressed="false"><span data-icon="shuffle"></span></button>
+        <button class="icon-btn" data-t="prev" aria-label="Faixa anterior"><span data-icon="skip-back"></span></button>
+        <button class="play-btn" data-t="play" aria-label="Tocar"><span data-play-icon></span></button>
+        <button class="icon-btn" data-t="next" aria-label="Próxima faixa"><span data-icon="skip-forward"></span></button>
+        <button class="icon-btn transport-toggle" data-t="repeat" aria-label="Repetir desligado" aria-pressed="false"><span data-repeat-icon></span></button>
+      </div>
+      <div id="bar-progress">
+        <span id="bar-time-current">0:00</span>
+        <input id="bar-progress-input" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progresso da faixa">
+        <span id="bar-time-total">0:00</span>
+      </div>
+    </div>
+
+    <div id="player-actions">
+      <button class="icon-btn player-action-desktop" data-open-drawer="lyrics" data-lyrics-btn aria-label="Abrir letra" title="Letra"><span data-icon="mic"></span></button>
+      <button class="icon-btn player-action-desktop" data-open-drawer="queue" aria-label="Abrir fila" title="Fila"><span data-icon="list-music"></span></button>
+      <button type="button" class="icon-btn player-action-desktop listen-open-btn" data-listen-open aria-label="Ouvir junto" title="Ouvir junto"><span data-icon="users"></span><span class="listen-dot" hidden></span></button>
+      <div class="volume-wrap player-action-desktop">
+        <button class="icon-btn" id="bar-mute" aria-label="Silenciar"><span data-volume-icon></span></button>
+        <input id="bar-volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+      </div>
+      <button type="button" class="icon-btn listen-open-btn mini-listen-btn" data-listen-open aria-label="Ouvir junto" title="Ouvir junto"><span data-icon="users"></span><span class="listen-dot" hidden></span></button>
+      <button type="button" class="icon-btn" id="mini-add-playlist" aria-label="Adicionar à playlist" title="Adicionar à playlist" aria-haspopup="menu"><span data-icon="circle-plus"></span></button>
+      <button class="play-btn play-btn-mini" data-t="play" aria-label="Tocar"><span data-play-icon></span></button>
+    </div>
+  </footer>
+
+  <!-- Player expandido (tela cheia). Um único acesso à letra: o botão Letra abaixo. -->
+  <section id="expanded-player" aria-label="Player expandido" aria-hidden="true" inert>
+    <div class="expanded-shade" aria-hidden="true"></div>
+    <div class="expanded-inner">
+      <div class="expanded-top">
+        <button id="btn-collapse" class="icon-btn" aria-label="Recolher player"><span data-icon="chevron-down"></span></button>
+        <button type="button" id="expanded-source" class="expanded-label" disabled>Tocando agora</button>
+        <button type="button" id="expanded-menu-btn" class="icon-btn" aria-label="Opções do player" aria-haspopup="menu" aria-expanded="false"><span data-icon="ellipsis"></span></button>
+      </div>
+      <div class="expanded-main">
+        <div id="expanded-cover-wrap">
+          <img id="expanded-cover" alt="" hidden draggable="false">
+          <span id="expanded-cover-fallback" data-icon="music-2" aria-hidden="true"></span>
+        </div>
+        <div class="expanded-side">
+          <p id="expanded-lyric-line" hidden></p>
+          <div id="now">
+            <div id="now-text">
+              <button id="now-title" type="button" draggable="true" data-drag-current="1" data-drag-handle><span class="marquee-inner">Nada tocando</span></button>
+              <span id="now-artist"><span class="marquee-inner">Escolha uma música para começar</span></span>
+            </div>
+          </div>
+          <div id="progress-wrap">
+            <span id="time-current">0:00</span>
+            <input id="progress" type="range" min="0" max="100" value="0" step="0.1" aria-label="Progresso da faixa">
+            <span id="time-total">0:00</span>
+          </div>
+          <div id="controls">
+            <button class="icon-btn transport-toggle" data-t="shuffle" aria-label="Aleatório" aria-pressed="false"><span data-icon="shuffle"></span></button>
+            <button class="icon-btn control-skip" data-t="prev" aria-label="Faixa anterior"><span data-icon="skip-back"></span></button>
+            <button class="play-btn play-btn-large" data-t="play" aria-label="Tocar"><span data-play-icon></span></button>
+            <button class="icon-btn control-skip" data-t="next" aria-label="Próxima faixa"><span data-icon="skip-forward"></span></button>
+            <button class="icon-btn transport-toggle" data-t="repeat" aria-label="Repetir desligado" aria-pressed="false"><span data-repeat-icon></span></button>
+          </div>
+          <!-- Mobile: fila no canto direito, abaixo do play/pause. -->
+          <div class="expanded-queue-row">
+            <button type="button" class="icon-btn listen-open-btn expanded-listen-btn" data-listen-open aria-label="Ouvir junto" title="Ouvir junto"><span data-icon="users"></span><span class="listen-dot" hidden></span></button>
+            <button type="button" class="icon-btn expanded-add-btn" id="expanded-add-playlist" aria-label="Adicionar à playlist" title="Adicionar à playlist" aria-haspopup="menu"><span data-icon="circle-plus"></span></button>
+            <button class="icon-btn expanded-queue-btn" data-open-drawer="queue" aria-label="Abrir fila" title="Fila"><span data-icon="list-music"></span></button>
+          </div>
+          <div id="player-side">
+            <button class="icon-btn player-icon-btn expanded-foot-only is-unavailable" id="expanded-devices" aria-label="Conectar a um dispositivo" disabled><span data-icon="monitor-speaker"></span></button>
+            <button class="icon-btn player-icon-btn expanded-foot-only" id="expanded-share" aria-label="Compartilhar" title="Compartilhar"><span data-icon="share-2"></span></button>
+            <button class="icon-btn player-icon-btn" data-open-drawer="queue" aria-label="Abrir fila" title="Fila"><span data-icon="list-music"></span></button>
+            <button class="icon-btn player-icon-btn" data-open-drawer="lyrics" data-lyrics-btn aria-label="Abrir letra" title="Letra"><span data-icon="mic"></span></button>
+            <button type="button" class="icon-btn player-icon-btn listen-open-btn" data-listen-open aria-label="Ouvir junto" title="Ouvir junto"><span data-icon="users"></span><span class="listen-dot" hidden></span></button>
+            <button class="icon-btn player-icon-btn" id="sleep-btn" aria-label="Timer para dormir" title="Timer para dormir" aria-haspopup="menu"><span data-icon="timer"></span></button>
+            <span id="sleep-countdown" class="sleep-countdown" hidden></span>
+            <button type="button" class="pill-btn rate-btn" id="rate-btn" aria-label="Velocidade de reprodução" title="Velocidade de reprodução">1×</button>
+            <div class="volume-wrap volume-expanded">
+              <button class="icon-btn" id="expanded-mute" aria-label="Silenciar"><span data-volume-icon></span></button>
+              <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="expanded-sections">
+        <section class="player-section" id="section-lyrics-preview" hidden aria-label="Prévia da letra">
+          <div class="player-section-head"><h2>Letra</h2>
+            <button type="button" class="pill-btn lyrics-open-btn" data-open-drawer="lyrics">Ver letra</button>
+          </div>
+          <div id="lyrics-preview" class="lyrics-preview"></div>
+        </section>
+        <section class="player-section" id="section-artist" hidden aria-label="Sobre o artista">
+          <div class="player-section-head"><h2>Sobre o artista</h2></div>
+          <div id="artist-section"></div>
+        </section>
+        <section class="player-section" id="section-related" hidden aria-label="Você também pode gostar">
+          <div class="player-section-head"><h2>Você também pode gostar</h2></div>
+          <div id="related-section"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!--
+    Motor de reprodução oculto: só o áudio toca, mesmo quando o
+    resultado é um vídeo de música.
+  -->
+  <div id="yt-host" aria-hidden="true"><div id="yt-player"></div></div>
+
+  <!-- Barra inferior (mobile): Início / Pesquisar / Biblioteca
+       (Pesquisar leva à página Explorar; só rótulo/ícone da aba) -->
+  <nav id="bottom-nav" aria-label="Navegação principal">
+    <button class="bottom-item" data-view="home"><span data-icon="home"></span><span>Início</span></button>
+    <button class="bottom-item" data-view="search"><span data-icon="search"></span><span>Pesquisar</span></button>
+    <button class="bottom-item" data-view="library"><span data-icon="library"></span><span>Biblioteca</span></button>
+  </nav>
+
+  <div id="menu-backdrop" hidden></div>
+  <div id="menu" hidden role="menu" aria-label="Ações"></div>
+  <div id="modal-backdrop" hidden>
+    <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button type="button" class="icon-btn" id="modal-close" aria-label="Fechar"><span data-icon="x"></span></button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+  <script type="module" src="app.js"></script>
+  <!-- Ouvir junto: folha que sobe de baixo (arrastar para baixo fecha) -->
+  <div id="listen-sheet-backdrop" hidden>
+    <section id="listen-sheet" role="dialog" aria-modal="true" aria-labelledby="listen-sheet-title">
+      <div class="listen-sheet-handle" aria-hidden="true"></div>
+      <div class="listen-sheet-head">
+        <h2 id="listen-sheet-title">Ouvir junto</h2>
+        <div class="listen-sheet-head-actions">
+          <button type="button" class="icon-btn" id="listen-sheet-settings" aria-label="Configurações do Ouvir junto" title="Configurações"><span data-icon="settings"></span></button>
+          <button type="button" class="icon-btn" id="listen-sheet-close" aria-label="Fechar" title="Fechar"><span data-icon="x"></span></button>
+        </div>
+      </div>
+      <div id="listen-sheet-body"></div>
+    </section>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

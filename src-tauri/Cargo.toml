@@ -1,0 +1,25 @@
+[package]
+name = "muux"
+version = "1.0.0"
+description = "Muux — player de música"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# Serve o frontend em http://localhost:47821, igual ao servidor
+# loopback local: o player incorporado do YouTube ganha
+# origem/referer válidos (via tauri:// ele recusa, erro 153).
+tauri-plugin-localhost = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+base64 = "0.22"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

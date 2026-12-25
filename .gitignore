@@ -1,0 +1,44 @@
+# Credenciais e dados pessoais: nunca no Git
+.env
+.env.*
+!.env.example
+*.cookie
+cookies*.txt
+headers*.json
+browser.json
+oauth*.json
+*.db
+*.db-wal
+*.db-shm
+backup*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node / builds
+node_modules/
+dist/
+dist-artifacts/
+*.zip
+artefatos/
+_site/
+android/
+build/*
+!build/icon.png.b64
+src-tauri/target/
+src-tauri/icons/icon.png
+src-tauri/icons/icon.ico
+*.apk
+*.aab
+*.exe
+*.msi
+*.AppImage
+*.deb
+
+# Sistema e editores
+.DS_Store
+.idea/
+.vscode/

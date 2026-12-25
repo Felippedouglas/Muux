@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Tipo da rede (Wi-Fi x dados móveis) para a economia de dados -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Segundo plano / tela desligada + controles de mídia -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Atualização dentro do app: abrir o instalador do APK baixado
+         da release oficial (o Android pede confirmação ao usuário) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <!-- Sem <provider> FileProvider aqui: o projeto Android gerado
+             pelo Capacitor já declara um (autoridade
+             ${applicationId}.fileprovider, com cache-path), e dois
+             providers com o mesmo android:name quebram o manifest
+             merger. O installUpdate usa o provider do app. -->
+        <service
+            android:name="com.felippedouglas.muux.login.MuuxMediaService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
+</manifest>
