@@ -1,0 +1,47 @@
+name: GitHub Pages
+
+# Publica a interface web (pasta app/) no GitHub Pages a cada mudança
+# nela. Não gera release nem altera a versão do aplicativo: é só o
+# site. No navegador, busca e reprodução podem falhar por CORS, pois
+# não há processo nativo — limitação documentada no README.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publicar site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Montar ícone e carimbar o cache do site
+        run: |
+          base64 -d app/icon.png.b64 > app/icon.png
+          # Cache do service worker por commit: sem isso, quem já
+          # visitou o site continuaria recebendo a interface antiga
+          # até a próxima versão do aplicativo.
+          sed -i "s/const CACHE = \"muux-[^\"]*\";/const CACHE = \"muux-pages-${{ github.sha }}\";/" app/sw.js
+          grep -n "const CACHE" app/sw.js
+          rm app/icon.png.b64
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: deployment
+        uses: actions/deploy-pages@v4
