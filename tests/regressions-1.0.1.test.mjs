@@ -29,7 +29,7 @@ test("pausa registra o motivo em Bugs, inclusive sem comando do app", () => {
 
 test("Discord no mobile: bloqueado, com aviso Disponível apenas no PC", () => {
   assert.match(app, /const discordBlocked = !bridge;/);
-  assert.match(app, /"Disponível apenas no PC"/);
+  assert.match(app, /"Disponível apenas no PC\."/);
   assert.match(app, /d\.enabled, true, discordBlocked/);
   assert.match(app, /id="discord-connect"\$\{discordBlocked \? " disabled" : ""\}/);
   assert.doesNotMatch(app, /Só no computador/);
