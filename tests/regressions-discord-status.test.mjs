@@ -33,7 +33,7 @@ test("mobile sem token/gateway, seção explica e não finge", () => {
   const plugin = read("../plugins/muux-login/android/src/main/java/com/felippedouglas/muux/login/MuuxLoginPlugin.java");
   assert.doesNotMatch(plugin, /discordLogin|discordLogout/);
   assert.match(app, /Disponível apenas no PC/);
-  assert.match(app, /Disponível apenas no PC, com o Discord aberto lá/);
+  assert.match(app, /Disponível apenas no app para PC/);
   assert.match(app, /sem login e sem abrir o navegador/);
 });
 
