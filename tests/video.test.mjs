@@ -70,7 +70,7 @@ test("mobile: arrastar para baixo em qualquer ponto do player minimiza", () => {
   const app = read("../app/app.js");
   const css = read("../app/styles.css");
   // No topo o puxar para baixo chega ao JS; rolagem p/ cima nativa.
-  assert.match(css, /#expanded-player\.is-at-top \{ touch-action: pan-up pan-x; \}/);
+  assert.match(css, /#expanded-player\.is-at-top \{ touch-action: pan-down pan-x; \}/);
   const gesture = app.slice(app.indexOf("Arrastar para baixo minimiza"),
     app.indexOf("// ---------- Teclado e sessão de mídia ----------"));
   assert.match(gesture, /player\.scrollTop > 0\) return;/);
