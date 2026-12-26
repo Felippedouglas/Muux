@@ -34,7 +34,7 @@ test("transporte tem timeout, dedupe e sugestões liberadas no desktop", () => {
   const api = readFileSync(new URL("../app/api.js", import.meta.url), "utf8");
   assert.match(api, /readTimeout: timeout/);
   assert.match(api, /inflightRequests/);
-  assert.match(api, /"music\/get_search_suggestions": \{ priority: 2/);
+  assert.match(api, /"music\/get_search_suggestions": \{ priority: 0/);
   const main = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
   assert.match(main, /music\/get_search_suggestions/);
   assert.match(main, /timeout\(Duration::from_secs\(10\)\)/);

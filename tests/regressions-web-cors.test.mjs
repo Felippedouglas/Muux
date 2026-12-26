@@ -45,16 +45,15 @@ test("web: só aceita resposta com cara de InnerTube", () => {
 test("web: proxy que falha passa para o próximo e o bom vira preferido", async () => {
   const suggestions = await api.searchSuggestions("raci");
   assert.deepEqual(suggestions, ["racionais"]);
-  assert.equal(calls.length, 2);
-  assert.match(calls[0], /allorigins/);
-  assert.match(calls[1], /corsfix/);
+  assert.equal(calls.length, 1); // proxy próprio responde primeiro
+  assert.match(calls[0], /muux-proxy/);
   // Nenhuma chamada direta ao YouTube (era o erro de CORS).
   assert.ok(calls.every((url) => !url.startsWith("https://music.youtube.com")));
 
   calls.length = 0;
   await api.searchSuggestions("outra busca");
   assert.equal(calls.length, 1);
-  assert.match(calls[0], /corsfix/);
+  assert.match(calls[0], /muux-proxy/);
 });
 
 test("web: todos os proxies falhando vira CorsBlockedError com tentativas", async () => {

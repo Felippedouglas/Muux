@@ -49,3 +49,4 @@ Grande atualização com todas as melhorias e correções recentes.
 - Relacionadas da home, estatísticas ao repetir, volume/posição
   guardados, módulo faltando no cache offline, seek negativo,
   aviso de compilação e testes atualizados.
+- Download do app direto pelo site.

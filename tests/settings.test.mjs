@@ -101,7 +101,7 @@ test("activity: completa, com timestamps, capa e botão", () => {
     track, playing,
   );
   assert.deepEqual(activity, {
-    name: "agora",
+    name: "Muux",
     type: 2,
     details: "Anos Luz",
     state: "Matuê, WIU",
@@ -215,7 +215,7 @@ test("activity: payload exibível e válido nos cenários reais", () => {
   // campo fora da faixa faz ele recusar a activity inteira.
   const valida = (a) => {
     assert.ok(a && typeof a === "object", "activity existe");
-    assert.equal(a.name, "agora"); // "Ouvindo agora"
+    assert.equal(a.name, "Muux"); // "Ouvindo agora"
     assert.equal(a.type, 2); // Ouvindo
     assert.ok(a.details?.length >= 2 && a.details.length <= 128,
       `details exibível: ${a.details}`);
@@ -285,13 +285,14 @@ test("essencial: payload mínimo provado, sem capa nem botão", () => {
   assert.equal(discordActivityTemExtras(completa), true);
   // Exatamente o formato que o diagnóstico exibiu no perfil real.
   assert.deepEqual(discordActivityEssencial(completa), {
-    name: "agora",
+    name: "Muux",
     type: 2,
     details: "Anos Luz",
     state: "Matuê, WIU",
     timestamps: completa.timestamps,
+    buttons: completa.buttons,
   });
-  assert.equal(discordActivityTemExtras(discordActivityEssencial(completa)), false);
+  assert.equal(discordActivityTemExtras(discordActivityEssencial(completa)), true); // botão vai no essencial
   assert.equal(discordActivityEssencial(null), null);
   assert.equal(discordActivityTemExtras(null), false);
 });

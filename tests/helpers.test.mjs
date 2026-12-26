@@ -90,7 +90,7 @@ test("busca Tudo: itemSectionRenderer agrupa por tipo sem duplicar", () => {
   ] };
   const sections = collectSections(json);
   const titles = sections.map((s) => [s.title, s.items.length]);
-  assert.deepEqual(titles, [["Matuê", 1], ["Músicas", 1], ["Álbuns", 1], ["Podcasts", 1]]);
+  assert.deepEqual(titles, [["Top resultados", 1], ["Músicas", 1], ["Álbuns", 1], ["Podcasts", 1]]);
 });
 
 test("prateleira expõe continuação e moreBrowse", () => {

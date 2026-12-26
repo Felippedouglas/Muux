@@ -41,7 +41,7 @@ function fakeGate() {
 }
 
 const track = (n, extra = {}) => ({
-  name: "agora", type: 2, details: `Música ${n}`, state: "Artista",
+  name: "Muux", type: 2, details: `Música ${n}`, state: "Artista",
   timestamps: { start: 1000000 + n * 60000, end: 1200000 + n * 60000 },
   ...extra,
 });
