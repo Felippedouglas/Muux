@@ -50,7 +50,7 @@ test("sem correspondência, vale a ordem de relevância da API", () => {
     ["Músicas", "Playlists", "Álbuns"]);
   // Busca "Tudo" ordena; filtro específico e reset p/ Tudo intactos.
   assert.match(api, /orderSearchSections\(/);
-  assert.match(app, /search:v2:/);
+  assert.match(app, /search:v6:/);
   assert.match(app, /searchFilter = null/);
 });
 
