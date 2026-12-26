@@ -19,11 +19,12 @@ test("parseLrc aceita timestamps variados e ordena por tempo", () => {
     "[02:00,5]Com vírgula",
     "linha sem timestamp é descartada",
   ].join("\n"));
+  // [offset:+500] adianta a letra em 0,5s (melhoria nº 9).
   assert.deepEqual(lines, [
-    { time: 5, text: "Primeira linha" },
-    { time: 15.5, text: "Segunda linha" },
-    { time: 62.345, text: "Terceira linha" },
-    { time: 120.5, text: "Com vírgula" },
+    { time: 4.5, text: "Primeira linha" },
+    { time: 15, text: "Segunda linha" },
+    { time: 61.845, text: "Terceira linha" },
+    { time: 120, text: "Com vírgula" },
   ]);
 });
 
