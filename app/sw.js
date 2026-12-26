@@ -1,7 +1,7 @@
 // Cache apenas da interface (arquivos do próprio Muux). As respostas do
 // catálogo têm cache próprio com TTL em app/cache.js (localStorage).
-const CACHE = "muux-1.10.2";
-const FILES = ["./", "index.html", "styles.css", "app.js", "api.js", "parser.js", "lyrics.js", "icons.js", "player-helpers.js", "color.js", "library.js", "cache.js", "home-feed.js", "stream.js", "settings.js", "embed.js", "import.js", "downloads.js", "listen.js", "listen-webrtc.js", "data-saver.js", "bugs.js", "version.js", "full-audio.js", "audio-version.js", "listen-relay.js", "listen-peer.js", "qr.js", "updater.js", "discord-rate.js", "icon.png", "manifest.webmanifest"];
+const CACHE = "muux-2.0.0";
+const FILES = ["./", "index.html", "styles.css", "app.js", "api.js", "parser.js", "lyrics.js", "icons.js", "player-helpers.js", "color.js", "library.js", "cache.js", "home-feed.js", "stream.js", "settings.js", "embed.js", "import.js", "downloads.js", "listen.js", "listen-webrtc.js", "data-saver.js", "bugs.js", "version.js", "full-audio.js", "audio-version.js", "listen-relay.js", "listen-peer.js", "qr.js", "updater.js", "discord-rate.js", "insights.js", "icon.png", "manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) =>

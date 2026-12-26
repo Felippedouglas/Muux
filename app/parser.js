@@ -536,6 +536,21 @@ const ITEM_PARSERS = {
     endpoint: endpointOf(item),
     explicit: hasExplicitBadge(item),
   }),
+  // Resultado principal da busca ("Top resultados" do Metrolist):
+  // o item mora no cabeçalho da prateleira, não nos conteúdos.
+  musicCardShelfRenderer: (item) => ({
+    title: textOf(item.title),
+    subtitle: textOf(item.subtitle),
+    sources: [{ node: item.subtitle, role: "subtitle" }],
+    durationText: "",
+    thumbnail: thumbnailOf(item.thumbnail),
+    endpoint: endpointOf(item) ||
+      endpointOf(item.header?.musicCardShelfHeaderBasicRenderer) ||
+      (item.title?.runs || []).map((r) => r.navigationEndpoint).find(Boolean) ||
+      (item.subtitle?.runs || []).map((r) => r.navigationEndpoint).find(Boolean) ||
+      null,
+    explicit: hasExplicitBadge(item),
+  }),
   musicNavigationButtonRenderer: (item) => ({
     title: textOf(item.buttonText),
     subtitle: "",
@@ -675,13 +690,22 @@ export function collectSections(json) {
     if (typeof node !== "object") return;
     for (const key of SHELF_KEYS) {
       const shelf = node[key];
-      const contents = shelf?.contents || shelf?.items;
+      const contents = shelf?.contents || shelf?.items ||
+        (key === "musicCardShelfRenderer" ? [] : null);
       if (shelf && Array.isArray(contents) && !seenShelves.has(shelf)) {
         seenShelves.add(shelf);
         const items = contents.map(parseItem).filter(Boolean);
+        if (key === "musicCardShelfRenderer") {
+          const top = parseItem(node);
+          if (top && !items.some((i) =>
+            (i.videoId && i.videoId === top.videoId) ||
+            (i.browseId && i.browseId === top.browseId))) {
+            items.unshift(top);
+          }
+        }
         if (items.length) {
           const dominant = items.find((i) => LOOSE_SECTION_TITLES[i.type])?.type;
-          const section = { title: shelfTitle(shelf) || LOOSE_SECTION_TITLES[dominant] || "Músicas", items, _pos: pos++ };
+          const section = { title: key === "musicCardShelfRenderer" ? "Top resultados" : shelfTitle(shelf) || LOOSE_SECTION_TITLES[dominant] || "Músicas", items, _pos: pos++ };
           const continuation = shelfContinuation(shelf);
           if (continuation) section.continuation = continuation;
           const moreBrowse = shelfMoreBrowse(shelf);
@@ -1042,6 +1066,11 @@ export function withTopArtist(sections, query, artistSections) {
   const top = artists.find((a) => normSearchName(a.title) === q) ||
     artists.find((a) => normSearchName(a.title).startsWith(q));
   if (!top) return sections || [];
+  // Se o Top resultados da API já traz o artista, não duplicar.
+  if ((sections || []).some((s) => s.title === "Top resultados" &&
+      (s.items || []).some((i) => i.type === "artist" && i.browseId === top.browseId))) {
+    return sections;
+  }
   const rest = (sections || []).map((section) => ({
     ...section,
     items: (section.items || []).filter(
@@ -1103,7 +1132,7 @@ export function orderSearchSections(sections, query) {
       const type = searchSectionType(section);
       return {
         section, index,
-        tier: type === "episode" ? 2 : type === "podcast" ? 1 : 0,
+        tier: section.title === "Top resultados" ? -1 : type === "episode" ? 2 : type === "podcast" ? 1 : 0,
         score: q ? searchSectionScore(section, q, tokens) : 0,
         pos: Number.isFinite(section?._pos) ? section._pos : index,
       };

@@ -19,19 +19,29 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 
 export function normalizeTrack(t) {
   if (!t?.videoId || !t?.title) return null;
+  // Faixa vinda do Top resultados/player pode não trazer duração
+  // nem artistas separados: recupera do subtítulo ("Música • 3:32",
+  // "Artista • Álbum") para a playlist não ficar com buracos.
+  const sub = str(t.subtitle);
+  const durMatch = sub.match(/(\d+:\d{2}(?::\d{2})?)\s*$/);
+  const durationText = str(t.durationText) || (durMatch ? durMatch[1] : "");
+  let artists = arr(t.artists).filter((a) => a?.name);
+  if (!artists.length && sub && !/^(Música|Vídeo|Episódio)\b/i.test(sub)) {
+    const name = sub.split("•")[0].trim();
+    if (name) artists = [{ name, id: null }];
+  }
   return {
     type: "track",
     videoId: String(t.videoId),
     title: str(t.title),
     subtitle: str(t.subtitle),
-    artists: arr(t.artists)
-      .filter((a) => a?.name)
+    artists: artists
       .map((a) => ({ name: str(a.name), id: a.id ? String(a.id) : null })),
     album: t.album?.id
       ? { id: String(t.album.id), name: str(t.album.name) }
       : null,
     thumbnail: str(t.thumbnail),
-    durationText: str(t.durationText),
+    durationText,
     durationSeconds: Number.isFinite(t.durationSeconds) ? t.durationSeconds : null,
     year: str(t.year),
     explicit: Boolean(t.explicit),

@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     showCover: true,
     showTimestamps: true,
     showWhenPaused: false,
+    showListenButton: true,
     detailsTemplate: "{titulo}",
     stateTemplate: "{artista}",
     buttonLabel: "",
@@ -151,6 +152,7 @@ export function normalizeSettings(raw) {
     showCover: boolOr(d.showCover, def.showCover),
     showTimestamps: boolOr(d.showTimestamps, def.showTimestamps),
     showWhenPaused: boolOr(d.showWhenPaused, def.showWhenPaused),
+    showListenButton: boolOr(d.showListenButton, def.showListenButton),
     detailsTemplate: normalizeTemplate(d.detailsTemplate, def.detailsTemplate),
     stateTemplate: normalizeTemplate(d.stateTemplate, def.stateTemplate),
     buttonLabel: typeof d.buttonLabel === "string"
@@ -244,7 +246,7 @@ export function buildDiscordActivity(settings, track, playback) {
   // name sobrescreve o nome exibido no topo do card: com type 2
   // (Listening), o Discord mostra "Ouvindo agora" em vez de
   // "Ouvindo Muux" (nome do aplicativo registrado).
-  const activity = { name: "agora", type: 2 }; // 2 = Listening
+  const activity = { name: "Muux", type: 2 }; // 2 = Listening
   if (details) activity.details = details;
   if (state) activity.state = state;
 
@@ -278,7 +280,13 @@ export function buildDiscordActivity(settings, track, playback) {
     if (cover) activity.assets = { large_image: cover };
   }
 
-  if (discord.buttonLabel && discord.buttonUrl) {
+  const listenCode = String(playback?.listenCode || "").replace(/\D/g, "").slice(0, 4);
+  if (discord.showListenButton && listenCode.length === 4) {
+    activity.buttons = [{
+      label: "Ouvir junto",
+      url: `https://felippedouglas.github.io/Muux/?sala=${listenCode}`,
+    }];
+  } else if (discord.buttonLabel && discord.buttonUrl) {
     activity.buttons = [{ label: discord.buttonLabel, url: discord.buttonUrl }];
   }
 
@@ -296,6 +304,7 @@ export function discordActivityEssencial(activity) {
   if (activity.details) essencial.details = activity.details;
   if (activity.state) essencial.state = activity.state;
   if (activity.timestamps) essencial.timestamps = activity.timestamps;
+  if (activity.buttons) essencial.buttons = activity.buttons;
   return essencial;
 }
 

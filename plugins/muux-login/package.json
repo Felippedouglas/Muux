@@ -1,1 +1,1 @@
-{"capacitor":{"android":{"src":"android"}},"description":"Login Spotify/YouTube em WebView para importar playlists no Muux (sessão só no aparelho)","main":"index.js","name":"muux-login","peerDependencies":{"@capacitor/core":">=8.0.0"},"version":"1.10.2"}
+{"capacitor":{"android":{"src":"android"}},"description":"Login Spotify/YouTube em WebView para importar playlists no Muux (sessão só no aparelho)","main":"index.js","name":"muux-login","peerDependencies":{"@capacitor/core":">=8.0.0"},"version":"2.0.0"}

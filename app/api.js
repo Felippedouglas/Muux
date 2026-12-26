@@ -108,7 +108,15 @@ export function transportName() {
 // desenvolvimento (corsfix/corsproxy.io) também entram na fila.
 // Nenhuma credencial passa por aqui: são só as chamadas anônimas de
 // catálogo/player, sem cookie nem cabeçalho de sessão.
+// Proxy próprio (worker/muux-proxy.js): cole aqui a URL do seu
+// Cloudflare Worker publicado e ele vira a primeira opção no
+// site. Vazio = só os proxies públicos abaixo.
+export const MUUX_WEB_PROXY = "https://muux-proxy.dfelipex18.workers.dev";
 export const WEB_CORS_PROXIES = [
+  ...(MUUX_WEB_PROXY ? [{
+    name: "muux-proxy",
+    url: (target) => `${MUUX_WEB_PROXY}/?url=${encodeURIComponent(target)}`,
+  }] : []),
   { name: "allorigins",
     url: (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}` },
   { name: "corsfix",
@@ -168,7 +176,7 @@ const ENDPOINT_POLICY = {
   next: { priority: 0, timeout: 10000, retries: 1 },
   search: { priority: 0, timeout: 10000, retries: 1 },
   browse: { priority: 1, timeout: 10000, retries: 1 },
-  "music/get_search_suggestions": { priority: 2, timeout: 4000, retries: 0 },
+  "music/get_search_suggestions": { priority: 0, timeout: 4000, retries: 0 },
 };
 export function isRetryableError(error) {
   const status = Number(error?.status) ||
@@ -394,10 +402,12 @@ export async function search(query, filter = null) {
   // "Tudo": em paralelo, o filtro de artistas — pesquisar um
   // artista conhecido tem que mostrar o artista primeiro, não só
   // as músicas dele. Falha da segunda busca não derruba a primeira.
-  const [json, artistsJson] = await Promise.all([
-    innertube("search", body),
-    innertube("search", { query, params: SEARCH_PARAMS.artists })
-      .catch(() => null),
+  const artistsPromise = innertube("search", { query, params: SEARCH_PARAMS.artists })
+    .catch(() => null);
+  const json = await innertube("search", body);
+  const artistsJson = await Promise.race([
+    artistsPromise,
+    new Promise((resolve) => setTimeout(() => resolve(null), 800)),
   ]);
   // Ordem inteligente: relevância da API + correspondência
   // com o termo; Podcasts atrás da música e Episódios por último.

@@ -4904,11 +4904,7 @@ body.pref-no-anim #listen-sheet { animation: none; transition: none; }
 }
 .listen-code-field input {
   min-height: 76px; font-size: 38px; font-weight: 700;
-  background:
-    linear-gradient(90deg, transparent calc(25% - 1px), rgba(255,255,255,0.10) calc(25% - 1px), rgba(255,255,255,0.10) 25%, transparent 25%,
-      transparent calc(50% - 1px), rgba(255,255,255,0.10) calc(50% - 1px), rgba(255,255,255,0.10) 50%, transparent 50%,
-      transparent calc(75% - 1px), rgba(255,255,255,0.10) calc(75% - 1px), rgba(255,255,255,0.10) 75%, transparent 75%),
-    rgba(0,0,0,0.35);
+  background: rgba(0,0,0,0.35);
 }
 .listen-create {
   background: linear-gradient(145deg, #ff2a32, var(--red) 60%, #b00611);

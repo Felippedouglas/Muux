@@ -482,7 +482,6 @@ fn inject_dev_reload(html: &[u8]) -> Vec<u8> {
 
 fn start_local_server(app: tauri::AppHandle) {
     use std::io::{Read, Write};
-    use tauri::Manager;
     let listener = match std::net::TcpListener::bind(("127.0.0.1", PORT)) {
         Ok(l) => l,
         Err(_) => return, // porta ocupada: outra instância já serve

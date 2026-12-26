@@ -152,6 +152,10 @@ function loadStore() {
     merged.queueIndex = trimmedQueue.queueIndex;
     merged.queueSource = merged.queue.length ? normalizeQueueSource(merged.queueSource) : null;
     if (![0.75, 1, 1.25, 1.5].includes(merged.rate)) merged.rate = 1;
+    merged.volume = Number.isFinite(merged.volume)
+      ? Math.max(0, Math.min(100, merged.volume)) : 80;
+    merged.position = Number.isFinite(merged.position) && merged.position > 0
+      ? merged.position : 0;
     // Sem botões Tudo/Curtidas: filtro antigo vira "mostrar tudo".
     merged.libraryFilter = lib.normalizeLibraryFilter(merged.libraryFilter);
     // Mapa versão vídeo -> versão áudio já resolvida:
@@ -643,7 +647,9 @@ function itemSubHtml(item, maxArtists = 2) {
   }
   else {
     if (item.year) subParts.push(esc(item.year));
-    const artists = artistLinksHtml(item, maxArtists);
+    const artists = artistLinksHtml(
+      { ...item, artists: (item.artists || []).filter((a) => String(a.name) !== String(item.year || "")) },
+      maxArtists);
     if (artists) subParts.push(artists);
     else if (item.subtitle) subParts.push(esc(cleanSubtitle(item)));
     else if (TYPE_LABEL[item.type]) subParts.push(TYPE_LABEL[item.type]);
@@ -659,7 +665,10 @@ function cardHtml(item, sectionTitle = "") {
       ${icon("sparkles", 22)}<span>${esc(item.title)}</span>
     </button>`;
   }
-  const sub = itemSubHtml(item, 1);
+  const typeLabel = { album: "Álbum", artist: "Artista", playlist: "Playlist", podcast: "Podcast" }[item.type];
+  const rawSub = itemSubHtml(item, 1);
+  const sub = typeLabel && !String(rawSub || "").toLowerCase().includes(typeLabel.toLowerCase())
+    ? `${typeLabel}${rawSub ? ` • ${rawSub}` : ""}` : rawSub;
   const playKey = itemPlayKey(item);
   const isActive = isActivePlayKey(playKey);
   const playLabel = playBtnLabel(isActive, item.title);
@@ -689,7 +698,10 @@ function itemRowHtml(item, sectionTitle = "") {
   }
   if (isVideoItem(item, sectionTitle)) return "";
   const idx = reg(item);
-  const sub = itemSubHtml(item, 1);
+  const typeLabel = { album: "Álbum", artist: "Artista", playlist: "Playlist", podcast: "Podcast" }[item.type];
+  const rawSub = itemSubHtml(item, 1);
+  const sub = typeLabel && !String(rawSub || "").toLowerCase().includes(typeLabel.toLowerCase())
+    ? `${typeLabel}${rawSub ? ` • ${rawSub}` : ""}` : rawSub;
   const playKey = itemPlayKey(item);
   const isActive = isActivePlayKey(playKey);
   const playLabel = playBtnLabel(isActive, item.title);
@@ -1452,8 +1464,8 @@ function homeSectionHtml(section) {
 function relatedFromArtistData(data) {
   const sections = data?.sections || [];
   return {
-    tracks: sections.flatMap((sec) => sec.items || [])
-      .filter((i) => i.type === "track" && i.videoId && !isVideoItem(i, sec.title)),
+    tracks: sections.flatMap((sec) => (sec.items || [])
+      .filter((i) => i.type === "track" && i.videoId && !isVideoItem(i, sec.title))),
     albums: sections.flatMap((sec) => sec.items || [])
       .filter((i) => i.type === "album" && (i.browseId || i.id)),
   };
@@ -2011,7 +2023,7 @@ async function runSearch() {
   const filter = searchFilter;
   // v2: ordem das seções mudou; cache antigo pintaria a
   // ordem velha (Episódios primeiro) até vencer.
-  const cacheKey = `search:v2:${filter || "tudo"}:${query.toLowerCase()}`;
+  const cacheKey = `search:v6:${filter || "tudo"}:${query.toLowerCase()}`;
   if (!dataCache.get(cacheKey)) target.innerHTML = loadingHtml();
   try {
     const sections = await cachedFetch(dataCache, cacheKey, TTL.search,
@@ -2025,7 +2037,7 @@ async function runSearch() {
     if (!box) return;
     beginRenderKeepItems();
     box.innerHTML = sections?.length
-      ? sectionsHtml(sections, { endpoint: "search", listRows: Boolean(filter) })
+      ? sectionsHtml(sections, { endpoint: "search", listRows: true })
       : emptyHtml("Nada encontrado", `Nenhum resultado para “${query}”. Tente outro termo.`, "search");
     updatePlayingRows();
     observeArtistPhotos();
@@ -2171,7 +2183,7 @@ function wireSearchField({ form, input, clear, box }) {
     searchDraft = input.value;
     syncSearchFields();
     clearTimeout(suggestTimer);
-    suggestTimer = setTimeout(() => loadSuggestions(input.value, box), 300);
+    suggestTimer = setTimeout(() => loadSuggestions(input.value, box), 120);
   });
   input.addEventListener("blur", () => setTimeout(() => {
     if (box) box.hidden = true;
@@ -2696,9 +2708,28 @@ function renderLocalPlaylistPage(playlistId) {
   });
 }
 
+const enrichingDurations = new Set();
+async function enrichMissingDurations(tracks) {
+  for (const track of tracks || []) {
+    if (!track?.videoId || track.durationText || enrichingDurations.has(track.videoId)) continue;
+    enrichingDurations.add(track.videoId);
+    try {
+      const page = await api.trackPage(track.videoId);
+      const full = page?.track;
+      if (full?.durationText) {
+        track.durationText = full.durationText;
+        if (!track.artists?.length && full.artists?.length) track.artists = full.artists;
+        save();
+        if (currentEntry().kind === "liked") renderLikedPage();
+      }
+    } catch { /* sem rede: fica sem duração por enquanto */ }
+  }
+}
+
 function renderLikedPage() {
   beginRender();
   const tracks = library().liked;
+  enrichMissingDurations(tracks);
   pageContext = { tracks, item: { type: "liked", title: "Músicas curtidas" }, header: null };
   renderCollectionPage({
     kind: "liked",
@@ -3132,11 +3163,13 @@ function scheduleDiscordSync(immediate = false) {
       clearTimeout(discordPausedClearTimer);
       discordPausedClearTimer = null;
     }
+    ensureDiscordListenRoom();
     const activity = buildDiscordActivity(settings, track, {
       playing: isPlaying(),
       positionSec: engineTime(),
       durationSec: engineDuration(),
       nowMs: Date.now(),
+      listenCode: listenClient?.room || "",
     });
     if (!activity) {
       const motivo = !settings.discord.enabled ? "mostrar desligado"
@@ -3171,6 +3204,7 @@ function scheduleDiscordSync(immediate = false) {
           positionSec: engineTime(),
           durationSec: engineDuration(),
           nowMs: Date.now(),
+          listenCode: listenClient?.room || "",
         });
         if (fresh && discordActivityTemExtras(fresh)) {
           // Só enriquece depois que o essencial saiu de verdade;
@@ -4209,6 +4243,18 @@ let listenTimer = null;
 let listenLastAppliedAt = 0;
 let applyingListenState = false;
 
+let discordRoomCreating = false;
+async function ensureDiscordListenRoom() {
+  if (!settings.discord.enabled || !settings.discord.showListenButton || listenClient?.room || discordRoomCreating) return;
+  if (!globalThis.muuxDesktop) return;
+  discordRoomCreating = true;
+  try {
+    await startListenSession("create", null);
+    scheduleDiscordSync(true);
+  } catch { /* sem sala: presença vai sem botão */ }
+  discordRoomCreating = false;
+}
+
 function listenCardHtml() {
   const relay = localStorage.getItem("muux-listen-relay") || "";
   const name = localStorage.getItem("muux-listen-name") || "";
@@ -4569,7 +4615,53 @@ function listenRoomEnded(statusText) {
   if (statusText) listenStatus(statusText);
 }
 
+// Reconexão automática (anotação A): guarda a última sala; se a
+// conexão cair, volta para ela assim que a internet retornar —
+// sem precisar digitar o código de novo.
+let listenRejoin = null; // { code } aguardando conexão
+let listenRejoinTimer = null;
+function rememberListenRoom(code) {
+  if (code) localStorage.setItem("muux-listen-last-room", code);
+}
+function scheduleListenRejoin(code) {
+  if (!code) return;
+  listenRejoin = { code };
+  listenStatus("Conexão caiu. Voltando para a sala assim que a internet voltar…");
+  clearTimeout(listenRejoinTimer);
+  const attempt = async () => {
+    if (!listenRejoin) return;
+    if (navigator.onLine === false) {
+      listenRejoinTimer = setTimeout(attempt, 3000);
+      return;
+    }
+    const target = listenRejoin.code;
+    listenRejoin = null;
+    try {
+      await startListenSession("join", target);
+      listenStatus(`Você voltou para a sala ${target}.`);
+    } catch {
+      // Sala pode ter acabado ou a rede ainda não voltou: tenta
+      // de novo em alguns segundos, sem desistir em silêncio.
+      listenRejoin = { code: target };
+      listenRejoinTimer = setTimeout(attempt, 5000);
+    }
+  };
+  listenRejoinTimer = setTimeout(attempt, 1500);
+}
+window.addEventListener("online", () => {
+  if (listenRejoin) {
+    clearTimeout(listenRejoinTimer);
+    listenRejoinTimer = setTimeout(() => {
+      const code = listenRejoin?.code;
+      if (code) { listenRejoin = null; scheduleListenRejoin(code); }
+    }, 300);
+  }
+});
+
 function leaveListenRoom() {
+  listenRejoin = null;
+  clearTimeout(listenRejoinTimer);
+  localStorage.removeItem("muux-listen-last-room");
   // Sair não fecha a sala: se for o anfitrião, quem estiver
   // nela assume com o mesmo código.
   if (listenSession) listenSession.leave();
@@ -4701,7 +4793,15 @@ function applyListenState(state) {
       save();
       if (queueLyricsTabVisible("queue")) renderQueue();
     }
-    if (plan.seekTo !== null && !playLoading) engineSeek(plan.seekTo);
+    // Não buscar enquanto carrega: cada seek reinicia o buffer
+    // e a sincronização atrasa a si mesma. Só corrige desvio
+    // grande, no máximo a cada 3s.
+    if (plan.seekTo !== null && !playLoading
+        && Math.abs(plan.seekTo - engineTime()) > 2
+        && Date.now() - (applyListenState.lastSeekAt || 0) > 3000) {
+      applyListenState.lastSeekAt = Date.now();
+      engineSeek(plan.seekTo);
+    }
     if (plan.playing && !isPlaying() && !playLoading) enginePlay();
     if (!plan.playing && isPlaying()) enginePause("sala do Ouvir junto pausada");
     if (!plan.playing) store.position = Math.floor(plan.position);
@@ -4766,7 +4866,7 @@ let listenPublishTimer = null;
 function publishListenStateSoon() {
   if (!listenClient?.isHost || !listenClient.room) return;
   clearTimeout(listenPublishTimer);
-  listenPublishTimer = setTimeout(publishListenState, 250);
+  listenPublishTimer = setTimeout(publishListenState, 50);
 }
 
 // Anfitrião aplica o comando de qualquer pessoa da sala e
@@ -4861,7 +4961,7 @@ async function startListenSession(mode, code, nameInput = null) {
     guestTransport: async (roomCode) => {
       try {
         return await createPeerGuestTransport(roomCode,
-          { timeoutMs: 12000 });
+          { timeoutMs: 4000 } /* anotação E: não esperar 12s pelo direto */);
       } catch (error) {
         if (error.code === "not-found") throw error;
         // Rede bloqueou o direto: reserva pelo broker, mesmo código.
@@ -4884,11 +4984,12 @@ async function startListenSession(mode, code, nameInput = null) {
         listenStatus(listenClient.isHost
           ? "Sala criada. Compartilhe o código."
           : `Você entrou na sala ${msg.code}.`);
+        rememberListenRoom(msg.code);
         paintListenRoom();
         if (msg.state && !listenClient.isHost) applyListenState(msg.state);
         if (!listenClient.isHost) listenClient.requestState();
         clearInterval(listenTimer);
-        listenTimer = setInterval(publishListenState, 2000);
+        listenTimer = setInterval(publishListenState, 200);
         publishListenState();
       } else if (msg.type === "state") {
         applyListenState(msg.state);
@@ -4930,8 +5031,9 @@ async function startListenSession(mode, code, nameInput = null) {
         reportBug("ouvirJunto", msg.message || "não foi possível entrar na sala");
         listenStatus(msg.message || "Não foi possível entrar.");
       } else if (msg.type === "closed") {
-        reportBug("ouvirJunto", "sala caiu sem sucessão possível", "aviso");
-        listenRoomEnded("Conexão com a sala caiu. Entre de novo com o código.");
+        const code = localStorage.getItem("muux-listen-last-room");
+        listenRoomEnded("");
+        scheduleListenRejoin(code);
       }
     },
   });
@@ -4960,11 +5062,12 @@ function attachListenClient(transport, mode, code, nameInput = null) {
         listenStatus(listenClient.isHost
           ? "Sala criada. Compartilhe o código."
           : `Você entrou na sala ${msg.code}.`);
+        rememberListenRoom(msg.code);
         paintListenRoom();
         if (msg.state && !listenClient.isHost) applyListenState(msg.state);
         if (!listenClient.isHost) listenClient.requestState();
         clearInterval(listenTimer);
-        listenTimer = setInterval(publishListenState, 2000);
+        listenTimer = setInterval(publishListenState, 200);
         publishListenState();
       } else if (msg.type === "state") {
         applyListenState(msg.state);
@@ -5001,9 +5104,13 @@ function attachListenClient(transport, mode, code, nameInput = null) {
         const hostLeft = msg.reason === "host-left";
         reportBug("ouvirJunto",
           hostLeft ? "anfitrião encerrou a sala" : "conexão com a sala caiu", "aviso");
-        listenRoomEnded(hostLeft
-          ? "O anfitrião encerrou a sala."
-          : "Conexão com a sala caiu. Entre de novo com o código.");
+        if (hostLeft) {
+          listenRoomEnded("O anfitrião encerrou a sala.");
+        } else {
+          const code = localStorage.getItem("muux-listen-last-room");
+          listenRoomEnded("");
+          scheduleListenRejoin(code);
+        }
       }
     },
   });
@@ -5069,7 +5176,7 @@ async function startListen(mode, root = document) {
         return;
       }
       listenClient?.join(code);
-    }, 2500);
+    }, 1000);
   } catch (error) {
     if (error.code === "not-found") {
       return listenStatus("Sala não encontrada. Confira o código.");
@@ -5393,6 +5500,7 @@ function renderSettingsPage(section = settingsSection, { push = false } = {}) {
             ${toggle("discord-timestamps", "Tempo decorrido e restante",
               "Barra de progresso no card.", d.showTimestamps, false, discordBlocked)}
             ${toggle("discord-paused", "Continuar mostrando quando pausado", "", d.showWhenPaused, false, discordBlocked)}
+            ${toggle("discord-listen-button", "Botão Ouvir junto", "Quem clicar abre o site e entra na sua sala.", d.showListenButton, false, discordBlocked)}
             <details class="settings-more settings-button-group" ${d.buttonLabel || d.buttonUrl ? "open" : ""}>
               <summary>Botão no card <span class="muted">(opcional)</span> ${icon("chevron-down", 16)}</summary>
               <div class="settings-grid">
@@ -5763,6 +5871,7 @@ function renderSettingsPage(section = settingsSection, { push = false } = {}) {
   bindSwitch("#discord-cover", "showCover");
   bindSwitch("#discord-timestamps", "showTimestamps");
   bindSwitch("#discord-paused", "showWhenPaused", true);
+  bindSwitch("#discord-listen-button", "showListenButton", true);
   const bindText = (id, key) => {
     $(id).addEventListener("input", (ev) => {
       settings.discord[key] = ev.target.value;
@@ -6235,9 +6344,14 @@ async function copyItemLink(item) {
 
 // Submenu "Adicionar à playlist": playlists existentes + criar nova.
 function playlistSubmenu(track) {
-  const options = library().playlists.map((pl) => [
+  // "Músicas curtidas" sempre primeiro, por padrão (anotação B).
+  const liked = lib.isLiked(library(), track.videoId);
+  const options = [[
+    "heart", liked ? "Músicas curtidas (remover)" : "Músicas curtidas",
+    () => toggleLike(track),
+  ], ...library().playlists.map((pl) => [
     "list-music", pl.name, () => addToPlaylistFlow(track, pl.id),
-  ]);
+  ])];
   options.push(["plus", "Nova playlist…", () => createPlaylistFlow((pl) => addToPlaylistFlow(track, pl.id))]);
   return options;
 }
@@ -7478,7 +7592,7 @@ function engineSeek(time) {
       directEmbed.time = Math.max(0, time);
       directEmbed.at = Date.now();
       directCommand("seekTo", [Math.max(0, time), true]);
-    } else ytPlayer.seekTo(time, true);
+    } else ytPlayer.seekTo(Math.max(0, time), true);
   }
   else store.position = Math.max(0, Math.floor(time));
   scheduleDiscordSync();
@@ -8379,9 +8493,15 @@ function removeFromQueue(index) {
 }
 
 let lastRecordedVideoId = null;
+let lastRecordedAt = 0;
 function recordPlayback(track) {
-  if (!track || lastRecordedVideoId === track.videoId) return;
+  // Mesma faixa de novo (repetir uma, tocar de novo depois) conta
+  // outra vez; só evita contar duas vezes o mesmo início.
+  if (!track) return;
+  if (lastRecordedVideoId === track.videoId &&
+      Date.now() - lastRecordedAt < 30000) return;
   lastRecordedVideoId = track.videoId;
+  lastRecordedAt = Date.now();
   store.history = lib.recordHistory(store.history, track);
   lib.recordPlay(store.stats, track);
   store.listenLog = insights.recordListenEvent(store.listenLog, track, Date.now());
@@ -8824,8 +8944,10 @@ async function loadCurrent(autoplay, startPositionOverride = null) {
       title: track.title,
       artist: artistNames(track),
       album: track.album?.name || "",
-      artwork: track.thumbnail ? [96, 192, 384, 512].map((n) =>
-          ({ src: bigThumb(track.thumbnail, n), sizes: `${n}x${n}` })) : [],
+      artwork: [96, 192, 384, 512].map((n) => ({
+        src: track.thumbnail ? bigThumb(track.thumbnail, n) : videoThumb(track.videoId),
+        sizes: `${n}x${n}`, type: "image/jpeg",
+      })),
     });
   }
   if (queueLyricsTabVisible("queue")) renderDrawer();
@@ -11204,7 +11326,7 @@ function makeDragGhost(payload) {
   const item = payload.item;
   const sub = artistNames(item) || TYPE_LABEL[payload.kind] || "";
   ghost.innerHTML = `
-    ${item.thumbnail ? `<img src="${esc(bigThumb(item.thumbnail, 96))}" alt="" draggable="false"${imgFallbackAttrs([normalizeThumb(item.thumbnail), videoThumb(item.videoId)])}>`
+    ${(item.thumbnail || item.videoId) ? `<img src="${esc(item.thumbnail ? bigThumb(item.thumbnail, 96) : videoThumb(item.videoId))}" alt="" draggable="false"${imgFallbackAttrs([normalizeThumb(item.thumbnail), videoThumb(item.videoId)])}>`
       : `<span class="drag-ghost-fallback">${icon(payload.kind === "artist" ? "user" : payload.kind === "album" ? "disc-3" : "music-2", 22)}</span>`}
     <span class="drag-ghost-text"><strong>${esc(item.title || "")}</strong>${sub ? `<span>${esc(sub)}</span>` : ""}</span>`;
   return ghost;
@@ -11525,6 +11647,10 @@ new MutationObserver((records) => {
     if (ev.target.closest?.(PLAY_SELECTOR)) return; // play primeiro
     const el = ev.target.closest?.(".shelf");
     if (!el) return;
+    // No PC, arrastar item da prateleira é arrastar de verdade
+    // (para a biblioteca), não rolagem: a rolagem fica nas setas
+    // e na roda do mouse. No mobile, o toque rola como sempre.
+    if (isDesktopLayout()) return;
     shelf = el; startX = ev.clientX; startY = ev.clientY;
     startScroll = el.scrollLeft; scrolling = false; pointerId = ev.pointerId;
     sourceEl = ev.target.closest?.("[data-drag-idx], [data-drag-artist-name]");
@@ -11567,7 +11693,7 @@ new MutationObserver((records) => {
       // com o mesmo fantasma/alvos do arrastar por toque.
       const rect = shelf.getBoundingClientRect();
       const leftShelf = ev.clientY < rect.top - 24 || ev.clientY > rect.bottom + 24
-        || ev.clientX < rect.left - 48 || dx < -72 || dy > 56;
+        || ev.clientX < rect.left - 24 || dx < -24 || dy > 32;
       if (leftShelf && canConvert) {
         dragPayload = payloadFromElement(sourceEl);
         if (dragPayload) {
@@ -11669,7 +11795,7 @@ new MutationObserver((records) => {
     const dy = ev.clientY - candidate.startY;
     // Na prateleira, horizontal é rolagem dela (o gesto de cima
     // cuida, inclusive converter se sair da prateleira).
-    if (candidate.inShelf && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+    if (!isDesktopLayout() && candidate.inShelf && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
       candidate = null;
       return;
     }
@@ -12063,4 +12189,12 @@ if (typeof requestIdleCallback === "function") {
   requestIdleCallback(() => api.prewarmStream(), { timeout: 2000 });
 } else {
   setTimeout(() => api.prewarmStream(), 800);
+}
+
+// Link do Discord (?sala=1234): entra na sala sozinho ao abrir.
+{
+  const sala = new URLSearchParams(location.search).get("sala") || "";
+  if (/^\d{4}$/.test(sala) && !globalThis.muuxDesktop) {
+    setTimeout(() => { startListenSession("join", sala).catch(() => {}); }, 800);
+  }
 }
