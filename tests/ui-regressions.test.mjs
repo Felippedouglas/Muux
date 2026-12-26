@@ -537,7 +537,7 @@ test("miniplayer mobile: adicionar à playlist à esquerda do play", () => {
 });
 
 test("busca filtrada em lista vertical igual a Músicas, Tudo intacto", () => {
-  assert.match(app, /sectionsHtml\(sections, \{ endpoint: "search", listRows: Boolean\(filter\) \}\)/);
+  assert.match(app, /sectionsHtml\(sections, \{ endpoint: "search", listRows: true \}\)/);
   assert.match(app, /function itemRowHtml\(item, sectionTitle = ""\)/);
   assert.match(app, /body\.dataset\.rows === "1"/);
   assert.match(css, /\.item-row\.is-artist \.item-row-cover \{ border-radius: 50%; \}/);
