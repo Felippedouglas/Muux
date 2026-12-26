@@ -452,7 +452,7 @@ test("busca: um X só, sugestões do catálogo e sem tooltip de arrastar", () =>
   assert.match(css, /::-webkit-search-cancel-button/);
   assert.doesNotMatch(app + html, /Arraste para a biblioteca/);
   assert.match(app, /api\.searchSuggestions\(query\)/);
-  assert.match(app, /setTimeout\(\(\) => loadSuggestions\(input\.value, box\), 300\)/);
+  assert.match(app, /setTimeout\(\(\) => loadSuggestions\(input\.value, box\), 120\)/);
   const json = { contents: [{ searchSuggestionsSectionRenderer: { contents: [
     { searchSuggestionRenderer: { suggestion: { runs: [{ text: "mixtape " }, { text: "supernova" }] } } },
     { searchSuggestionRenderer: { suggestion: { runs: [{ text: "Mixtape Supernova" }] } } },
