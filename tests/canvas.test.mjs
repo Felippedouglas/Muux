@@ -125,9 +125,9 @@ test("capa animada: playlist do artista é reserva sem login", () => {
   const pl = { results: { playlists: { data: [
     { attributes: { name: "Hip-hop: sucessos recentes",
       editorialVideo: { motionDetailTall: { video: "https://x/genero.m3u8" } } } },
-    { attributes: { name: "Matuê: essenciais",
-      editorialVideo: { motionDetailTall: { video: "https://x/matue.m3u8" } } } },
+    { attributes: { name: "Artista Exemplo: essenciais",
+      editorialVideo: { motionDetailTall: { video: "https://x/exemplo.m3u8" } } } },
   ] } } };
-  const t = { title: "Máquina do Tempo", artists: [{ name: "Matuê" }] };
-  assert.equal(pickAnimatedCover(pl, t), "https://x/matue.m3u8");
+  const t = { title: "Música de Exemplo", artists: [{ name: "Artista Exemplo" }] };
+  assert.equal(pickAnimatedCover(pl, t), "https://x/exemplo.m3u8");
 });

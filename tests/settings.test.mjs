@@ -7,8 +7,8 @@ import {
 } from "../app/settings.js";
 
 const track = {
-  title: "Anos Luz",
-  artists: [{ name: "Matuê" }, { name: "WIU" }],
+  title: "Música de Exemplo",
+  artists: [{ name: "Artista Exemplo" }, { name: "Convidado Exemplo" }],
   album: { name: "333", id: "MPREb_1" },
   thumbnail: "https://lh3.googleusercontent.com/capa.jpg",
 };
@@ -68,10 +68,10 @@ test("normalize: templates limitados a 128 chars", () => {
 });
 
 test("renderTemplate: placeholders, artistas e álbum nos dois formatos", () => {
-  assert.equal(renderTemplate("{titulo}", track), "Anos Luz");
-  assert.equal(renderTemplate("{artista}", track), "Matuê, WIU");
-  assert.equal(renderTemplate("{titulo} • {album}", track), "Anos Luz • 333");
-  assert.equal(renderTemplate("{TITULO}", track), "Anos Luz");
+  assert.equal(renderTemplate("{titulo}", track), "Música de Exemplo");
+  assert.equal(renderTemplate("{artista}", track), "Artista Exemplo, Convidado Exemplo");
+  assert.equal(renderTemplate("{titulo} • {album}", track), "Música de Exemplo • 333");
+  assert.equal(renderTemplate("{TITULO}", track), "Música de Exemplo");
   assert.equal(
     renderTemplate("{artista} — {album}", { title: "X", artist: "Solo", album: "Disco" }),
     "Solo — Disco",
@@ -103,8 +103,8 @@ test("activity: completa, com timestamps, capa e botão", () => {
   assert.deepEqual(activity, {
     name: "Muux",
     type: 2,
-    details: "Anos Luz",
-    state: "Matuê, WIU",
+    details: "Música de Exemplo",
+    state: "Artista Exemplo, Convidado Exemplo",
     timestamps: { start: playing.nowMs - 30_000, end: playing.nowMs + 150_000 },
     assets: { large_image: track.thumbnail },
     buttons: [{ label: "Ouvir", url: "https://example.com" }],
@@ -115,7 +115,7 @@ test("activity: pausado some, ou aparece sem timestamps com showWhenPaused", () 
   const paused = { ...playing, playing: false };
   assert.equal(buildDiscordActivity(enabled(), track, paused), null);
   const shown = buildDiscordActivity(enabled({ showWhenPaused: true }), track, paused);
-  assert.equal(shown.details, "Anos Luz");
+  assert.equal(shown.details, "Música de Exemplo");
   assert.equal("timestamps" in shown, false);
 });
 
@@ -128,7 +128,7 @@ test("activity: timestamps respeitam showTimestamps e duração", () => {
   // presença continua (end inválido pode derrubar a exibição).
   const clamp = buildDiscordActivity(enabled(), track, { ...playing, positionSec: 999 });
   assert.equal("timestamps" in clamp, false);
-  assert.equal(clamp.details, "Anos Luz");
+  assert.equal(clamp.details, "Música de Exemplo");
 });
 
 test("activity: capa só https e só com showCover", () => {
@@ -155,8 +155,8 @@ test("activity: música sempre em details, mesmo com Linha 1 vazia", () => {
   // principal: details cai para o título, como a prévia mostra.
   const soState = buildDiscordActivity(
     enabled({ detailsTemplate: "", stateTemplate: "{artista}" }), track, playing);
-  assert.equal(soState.details, "Anos Luz");
-  assert.equal(soState.state, "Matuê, WIU");
+  assert.equal(soState.details, "Música de Exemplo");
+  assert.equal(soState.state, "Artista Exemplo, Convidado Exemplo");
 
   const fallback = buildDiscordActivity(
     enabled({ detailsTemplate: "{album}", stateTemplate: "" }),
@@ -196,8 +196,8 @@ test("activity: capa com URL longa demais é omitida, presença fica", () => {
   const longa = `https://lh3.googleusercontent.com/${"a".repeat(300)}=w512`;
   const activity = buildDiscordActivity(enabled(), { ...track, thumbnail: longa }, playing);
   assert.equal("assets" in activity, false);
-  assert.equal(activity.details, "Anos Luz");
-  assert.equal(activity.state, "Matuê, WIU");
+  assert.equal(activity.details, "Música de Exemplo");
+  assert.equal(activity.state, "Artista Exemplo, Convidado Exemplo");
 });
 
 test("activity: textos de 1 caractere não derrubam a presença", () => {
@@ -238,15 +238,15 @@ test("activity: payload exibível e válido nos cenários reais", () => {
   };
   // Típica tocando: conteúdo completo.
   const tipica = valida(buildDiscordActivity(enabled(), track, playing));
-  assert.equal(tipica.details, "Anos Luz");
-  assert.equal(tipica.state, "Matuê, WIU");
+  assert.equal(tipica.details, "Música de Exemplo");
+  assert.equal(tipica.state, "Artista Exemplo, Convidado Exemplo");
   assert.ok(tipica.assets.large_image);
   assert.ok(tipica.timestamps);
   // Capa longa: sem capa, música/artista/tempo continuam.
   const capaLonga = valida(buildDiscordActivity(enabled(),
     { ...track, thumbnail: `https://x/${"a".repeat(400)}` }, playing));
   assert.equal("assets" in capaLonga, false);
-  assert.equal(capaLonga.details, "Anos Luz");
+  assert.equal(capaLonga.details, "Música de Exemplo");
   // Título/artista curtos e longos demais.
   valida(buildDiscordActivity(enabled(),
     { title: "X", artist: "Y", thumbnail: "" }, playing));
@@ -257,13 +257,13 @@ test("activity: payload exibível e válido nos cenários reais", () => {
   // Templates vazios nas configurações: música e artista aparecem.
   const vazios = valida(buildDiscordActivity(
     enabled({ detailsTemplate: "", stateTemplate: "" }), track, playing));
-  assert.equal(vazios.details, "Anos Luz");
+  assert.equal(vazios.details, "Música de Exemplo");
   // Pausado mostrando: conteúdo sem timestamps; pausado sem a
   // opção: null de propósito (a prévia avisa na tela).
   const pausado = { playing: false, positionSec: 30, durationSec: 180 };
   const mostrado = valida(buildDiscordActivity(
     enabled({ showWhenPaused: true }), track, pausado));
-  assert.equal(mostrado.details, "Anos Luz");
+  assert.equal(mostrado.details, "Música de Exemplo");
   assert.equal("timestamps" in mostrado, false);
   assert.equal(buildDiscordActivity(enabled(), track, pausado), null);
   // Republicação simplificada (sem capa/botão): conteúdo fica.
@@ -273,8 +273,8 @@ test("activity: payload exibível e válido nos cenários reais", () => {
   delete simples.assets;
   delete simples.buttons;
   valida(simples);
-  assert.equal(simples.details, "Anos Luz");
-  assert.equal(simples.state, "Matuê, WIU");
+  assert.equal(simples.details, "Música de Exemplo");
+  assert.equal(simples.state, "Artista Exemplo, Convidado Exemplo");
 });
 
 test("essencial: payload mínimo provado, sem capa nem botão", () => {
@@ -287,8 +287,8 @@ test("essencial: payload mínimo provado, sem capa nem botão", () => {
   assert.deepEqual(discordActivityEssencial(completa), {
     name: "Muux",
     type: 2,
-    details: "Anos Luz",
-    state: "Matuê, WIU",
+    details: "Música de Exemplo",
+    state: "Artista Exemplo, Convidado Exemplo",
     timestamps: completa.timestamps,
     buttons: completa.buttons,
   });
@@ -302,7 +302,7 @@ test("timestamps inválidos são omitidos, presença continua", () => {
   const noFim = buildDiscordActivity(enabled(), track,
     { playing: true, positionSec: 180, durationSec: 180, nowMs: 1_700_000_000_000 });
   assert.equal("timestamps" in noFim, false);
-  assert.equal(noFim.details, "Anos Luz");
+  assert.equal(noFim.details, "Música de Exemplo");
   // nowMs zerado/lixo: usa o relógio real, start positivo.
   const semRelogio = buildDiscordActivity(enabled(), track,
     { playing: true, positionSec: 10, durationSec: 180, nowMs: 0 });

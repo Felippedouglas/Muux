@@ -6,17 +6,17 @@ const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
 test("pesquisar artista põe o artista primeiro", () => {
   const sections = [
-    { title: "Matuê", items: [{ type: "track", title: "Música", videoId: "v1" }] },
+    { title: "Artista Exemplo", items: [{ type: "track", title: "Música", videoId: "v1" }] },
     { title: "Podcasts", items: [{ type: "podcast", title: "Pod", browseId: "p1" }] },
   ];
   const artists = [{ title: "Artistas", items: [
     { type: "artist", title: "Outro", browseId: "UCoutro" },
-    { type: "artist", title: "Matuê", browseId: "UCmatue" },
+    { type: "artist", title: "Artista Exemplo", browseId: "UCexemplo" },
   ] }];
-  const merged = withTopArtist(sections, "matue", artists);
+  const merged = withTopArtist(sections, "artista exemplo", artists);
   assert.equal(merged[0].title, "Artista");
-  assert.equal(merged[0].items[0].browseId, "UCmatue");
-  assert.equal(merged[1].title, "Matuê");
+  assert.equal(merged[0].items[0].browseId, "UCexemplo");
+  assert.equal(merged[1].title, "Artista Exemplo");
   // Sem correspondência, nada muda.
   assert.equal(withTopArtist(sections, "xyz", artists), sections);
   // Busca "Tudo" pede também o filtro de artistas.

@@ -26,14 +26,14 @@ test("buscar música põe Músicas primeiro, Episódios por último", () => {
 
 test("buscar artista põe o artista primeiro; álbum idem", () => {
   const base = [
-    sec("Músicas", [track("M4", [{ name: "Matuê" }])], 0),
+    sec("Músicas", [track("M4", [{ name: "Artista Exemplo" }])], 0),
     sec("Álbuns", [{ type: "album", title: "333", browseId: "a1" }], 1),
-    sec("Episódios", [{ type: "episode", title: "Matuê entrevista", browseId: "e1" }], 2),
+    sec("Episódios", [{ type: "episode", title: "Artista Exemplo entrevista", browseId: "e1" }], 2),
   ];
   const artists = [{ title: "Artistas", items: [
-    { type: "artist", title: "Matuê", browseId: "UC1" }] }];
+    { type: "artist", title: "Artista Exemplo", browseId: "UC1" }] }];
   assert.deepEqual(
-    titles(orderSearchSections(withTopArtist(base, "matue", artists), "matue")),
+    titles(orderSearchSections(withTopArtist(base, "artista exemplo", artists), "artista exemplo")),
     ["Artista", "Músicas", "Álbuns", "Episódios"]);
   // Nome do álbum: Álbuns na frente das músicas sem correspondência.
   assert.deepEqual(titles(orderSearchSections(base, "333")),

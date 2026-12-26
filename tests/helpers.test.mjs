@@ -80,12 +80,12 @@ const responsive = (title, subtitle, endpoint) => ({
 
 test("busca Tudo: itemSectionRenderer agrupa por tipo sem duplicar", () => {
   const json = { contents: [
-    { musicCardShelfRenderer: { title: { simpleText: "Matuê" }, contents: [
-      responsive("Anos Luz", "Música • Matuê", { watchEndpoint: { videoId: "v1" } }),
+    { musicCardShelfRenderer: { title: { simpleText: "Artista Exemplo" }, contents: [
+      responsive("Música de Exemplo", "Música • Artista Exemplo", { watchEndpoint: { videoId: "v1" } }),
     ] } },
-    { itemSectionRenderer: { contents: [responsive("Anos Luz", "Música • Matuê", { watchEndpoint: { videoId: "v1" } })] } },
-    { itemSectionRenderer: { contents: [responsive("Banco", "Música • Matuê", { watchEndpoint: { videoId: "v2" } })] } },
-    { itemSectionRenderer: { contents: [responsive("333", "Álbum • Matuê • 2024", { browseEndpoint: { browseId: "MPREb_1" } })] } },
+    { itemSectionRenderer: { contents: [responsive("Música de Exemplo", "Música • Artista Exemplo", { watchEndpoint: { videoId: "v1" } })] } },
+    { itemSectionRenderer: { contents: [responsive("Banco", "Música • Artista Exemplo", { watchEndpoint: { videoId: "v2" } })] } },
+    { itemSectionRenderer: { contents: [responsive("333", "Álbum • Artista Exemplo • 2024", { browseEndpoint: { browseId: "MPREb_1" } })] } },
     { itemSectionRenderer: { contents: [responsive("Podcast X", "Podcast", { browseEndpoint: { browseId: "MPSP1" } })] } },
   ] };
   const sections = collectSections(json);
@@ -99,7 +99,7 @@ test("prateleira expõe continuação e moreBrowse", () => {
       title: { simpleText: "Álbuns" },
       moreContentButton: { buttonRenderer: { navigationEndpoint: { browseEndpoint: { browseId: "MPAD1", params: "p1" } } } },
     } },
-    contents: [responsive("333", "Álbum • Matuê", { browseEndpoint: { browseId: "MPREb_1" } })],
+    contents: [responsive("333", "Álbum • Artista Exemplo", { browseEndpoint: { browseId: "MPREb_1" } })],
     continuations: [{ nextContinuationData: { continuation: "TOKEN1" } }],
   } }] };
   const [section] = collectSections(json);

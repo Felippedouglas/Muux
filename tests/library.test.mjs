@@ -200,11 +200,11 @@ test("timer para dormir: restante e contagem", () => {
 
 test("sugestões locais priorizam recentes e não repetem", () => {
   const out = localSuggestions("mat", {
-    recents: ["Matuê", "matue ao vivo"],
-    libraryTitles: ["Matuê", "Mata Atlântica"],
+    recents: ["Matias", "matias ao vivo"],
+    libraryTitles: ["Matias", "Mata Atlântica"],
     terms: ["pagode"],
   });
-  assert.deepEqual(out.map((s) => s.text), ["Matuê", "matue ao vivo", "Mata Atlântica"]);
+  assert.deepEqual(out.map((s) => s.text), ["Matias", "matias ao vivo", "Mata Atlântica"]);
   assert.deepEqual(localSuggestions(""), []);
 });
 

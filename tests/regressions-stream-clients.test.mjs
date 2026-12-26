@@ -6,7 +6,7 @@ import { STREAM_CLIENTS } from "../app/stream.js";
 const app = readFileSync(new URL("../app/app.js", import.meta.url), "utf8");
 
 test("ANDROID_VR principal, VISIONOS reserva do stream", () => {
-  // Prova ao vivo (, "Máquina do Tempo" do Matuê, selo
+  // Prova ao vivo (, "Música de Exemplo" do Artista Exemplo, selo
   // E): ANDROID_VR/IOS/ANDROID resolvem o link, mas o googlevideo
   // dá 403 ao pedido do <audio>; só a URL do VISIONOS toca direto.
   // a reprodução é por ranges/MSE; ANDROID_VR volta a ser
