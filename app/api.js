@@ -8,9 +8,13 @@
 // Transporte por plataforma:
 // - Desktop (Tauri): processo em Rust faz a chamada (sem CORS).
 // - Android (Capacitor): CapacitorHttp faz a chamada nativa (sem CORS).
-// - Web/Pages: fetch direto é bloqueado por CORS pelo navegador. O erro é
-//   apresentado com honestidade na interface; nenhum dado de exemplo é
-//   exibido como se fosse real.
+// - Web/Pages: fetch direto é bloqueado por CORS pelo navegador (o
+//   YouTube não libera leitura por outro site), então a chamada vai por
+//   proxies CORS públicos, com reserva entre eles (ver WEB_CORS_PROXIES).
+//   Só catálogo/player anônimos passam por proxy — nunca cookie, login
+//   ou sessão. Se todos os proxies falharem, o erro é apresentado com
+//   honestidade na interface; nenhum dado de exemplo é exibido como
+//   se fosse real.
 
 import {
   collectContinuation,
@@ -90,6 +94,63 @@ export function transportName() {
   if (globalThis.muuxDesktop?.innertube) return "desktop";
   if (capacitorHttp()) return "android";
   return "web";
+}
+
+// ---------- Web: proxies CORS públicos com reserva ----------
+// Sem servidor próprio, a versão web só alcança o InnerTube por um
+// proxy que devolva Access-Control-Allow-Origin. Proxy público é
+// instável por natureza (limite de uso, some, passa a exigir chave),
+// então são vários, tentados em sequência até um responder com JSON
+// do InnerTube de verdade: o que funcionou vira o preferido da sessão
+// e o que falhou entra em espera, para as chamadas seguintes não
+// pagarem a mesma fila de erros. A ordem inicial põe primeiro quem
+// costuma responder sem conta em site publicado; em localhost os de
+// desenvolvimento (corsfix/corsproxy.io) também entram na fila.
+// Nenhuma credencial passa por aqui: são só as chamadas anônimas de
+// catálogo/player, sem cookie nem cabeçalho de sessão.
+export const WEB_CORS_PROXIES = [
+  { name: "allorigins",
+    url: (target) => `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}` },
+  { name: "corsfix",
+    url: (target) => `https://proxy.corsfix.com/?${target}` },
+  { name: "corsproxy.io",
+    url: (target) => `https://corsproxy.io/?url=${encodeURIComponent(target)}` },
+  { name: "cors.lol",
+    url: (target) => `https://api.cors.lol/?url=${encodeURIComponent(target)}` },
+  { name: "cors-anywhere",
+    url: (target) => `https://cors-anywhere.herokuapp.com/${target}` },
+];
+const WEB_PROXY_COOLDOWN_MS = 60_000;
+let webProxyPreferred = null;
+const webProxyCooldownUntil = new Map();
+
+// Ordem de tentativa agora: preferido primeiro, fora de espera;
+// se todos estiverem em espera, tenta todos mesmo assim (espera é
+// otimização, não bloqueio — a rede pode ter voltado).
+export function webProxyOrder(now = Date.now()) {
+  const ready = WEB_CORS_PROXIES.filter(
+    (proxy) => (webProxyCooldownUntil.get(proxy.name) || 0) <= now);
+  const list = ready.length ? ready : [...WEB_CORS_PROXIES];
+  return list.sort((a, b) =>
+    (b.name === webProxyPreferred) - (a.name === webProxyPreferred));
+}
+export function noteWebProxyResult(name, ok, now = Date.now()) {
+  if (ok) {
+    webProxyPreferred = name;
+    webProxyCooldownUntil.delete(name);
+  } else {
+    if (webProxyPreferred === name) webProxyPreferred = null;
+    webProxyCooldownUntil.set(name, now + WEB_PROXY_COOLDOWN_MS);
+  }
+}
+// Resposta de proxy que falhou costuma vir como HTML ou JSON de erro
+// do próprio proxy, às vezes com HTTP 200. Só aceita o que tem cara
+// de InnerTube; o resto conta como falha daquele proxy e a fila anda.
+export function isInnertubeJson(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return false;
+  return Boolean(
+    json.responseContext || json.contents || json.continuationContents ||
+    json.streamingData || json.playabilityStatus || json.videoDetails);
 }
 
 // ---------- Transporte rápido (princípios, código próprio) ----------
@@ -175,11 +236,57 @@ export function androidRequestHeaders(endpoint, payload) {
   };
 }
 
+// Web: tenta os proxies públicos em sequência dentro do orçamento
+// de tempo. Proxy é mais lento que a chamada nativa, então o
+// orçamento web é maior que o da política do endpoint; cada tentativa
+// ganha uma fatia do que resta, para um proxy pendurado não comer o
+// tempo dos outros. Todos falhando, lança CorsBlockedError com o
+// resumo das tentativas (proxy + motivo), para o registro de bugs.
+async function webInnertube(url, payload, budgetMs) {
+  const startedAt = Date.now();
+  const attempts = [];
+  const candidates = webProxyOrder();
+  for (let i = 0; i < candidates.length; i += 1) {
+    const proxy = candidates[i];
+    const remaining = budgetMs - (Date.now() - startedAt);
+    if (remaining < 800) break;
+    const slice = Math.max(1500,
+      Math.min(7000, Math.floor(remaining / (candidates.length - i))));
+    try {
+      const response = await fetch(proxy.url(url), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout?.(Math.min(slice, remaining)),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const json = await response.json().catch(() => null);
+      if (!isInnertubeJson(json)) throw new Error("resposta não é do InnerTube");
+      noteWebProxyResult(proxy.name, true);
+      return json;
+    } catch (error) {
+      noteWebProxyResult(proxy.name, false);
+      attempts.push({
+        proxy: proxy.name,
+        status: error?.name === "TimeoutError" || error?.name === "AbortError"
+          ? "tempo esgotado" : String(error?.message || error),
+      });
+    }
+  }
+  const blocked = new CorsBlockedError();
+  blocked.attempts = attempts;
+  throw blocked;
+}
+
 async function rawInnertube(endpoint, payload, timeout) {
   const url = BASE + endpoint + "?prettyPrint=false";
+  const native = Boolean(globalThis.muuxDesktop?.innertube || capacitorHttp());
+  // Na web o caminho é proxy público: orçamento maior que o nativo.
+  const budget = native ? timeout
+    : Math.max(timeout, timeout <= 4000 ? 8000 : 16000);
   let timer;
   const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(timeoutError()), timeout);
+    timer = setTimeout(() => reject(timeoutError()), budget);
   });
   try {
     return await Promise.race([(async () => {
@@ -205,25 +312,9 @@ async function rawInnertube(endpoint, payload, timeout) {
           ? JSON.parse(response.data)
           : response.data;
       }
-      let response;
-      try {
-        response = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout?.(timeout),
-        });
-      } catch (error) {
-        if (error?.name === "TimeoutError" || error?.name === "AbortError") throw timeoutError();
-        // No navegador, a chamada ao InnerTube é bloqueada por CORS.
-        throw new CorsBlockedError();
-      }
-      if (!response.ok) {
-        const e = new Error(`HTTP ${response.status}`);
-        e.status = response.status;
-        throw e;
-      }
-      return response.json();
+      // Web: direto seria bloqueado por CORS (e sujaria o console);
+      // vai pelos proxies públicos com reserva.
+      return webInnertube(url, payload, budget);
     })(), deadline]);
   } finally {
     clearTimeout(timer);
@@ -462,7 +553,9 @@ async function fetchVisitorData({ force = false } = {}) {
   if (!force && visitorPromise) return visitorPromise;
   visitorPromise = (async () => {
     try {
-      const json = await withTimeout(innertube("guide", buildGuideRequest()), 2500);
+      // Na web o guide vai por proxy público: espera mais que no nativo.
+      const json = await withTimeout(innertube("guide", buildGuideRequest()),
+        transportName() === "web" ? 8000 : 2500);
       const value = parseVisitorData(json);
       if (value) visitorCache = { value, at: Date.now() };
       return value;
@@ -489,7 +582,9 @@ async function tryStreamClient(videoId, client, visitorData, lowQuality = false)
   try {
     const json = await withTimeout(
       innertube("player", buildPlayerRequest(videoId, client, visitorData)),
-      3000
+      // Web via proxy público é mais lenta; sem folga, toda faixa
+      // cairia no incorporado antes de o proxy responder.
+      transportName() === "web" ? 8000 : 3000
     );
     const result = parsePlayerResponse(json, audioCanPlay, Date.now(), { lowQuality });
     return {

@@ -45,11 +45,6 @@ pegue o arquivo da sua plataforma:
 | Linux | `Muux_<versão>_amd64.AppImage` ou `Muux_<versão>_amd64.deb` |
 | Web | `Muux-<versão>-web.zip` (interface/PWA) |
 
-A interface web também fica publicada em
-<https://felippedouglas.github.io/Muux/>, atualizada a cada mudança
-nela. No navegador, busca e reprodução podem falhar por CORS (veja
-Limitações); para ouvir, use os aplicativos.
-
 Cada release traz `SHA256SUMS.txt` com as somas de verificação dos
 arquivos.
 
@@ -68,11 +63,17 @@ Avisos de instalação:
 - O Muux usa a API interna (não oficial) do YouTube Music. Não existe API
   oficial para isso, então mudanças do lado do Google podem quebrar busca
   ou reprodução até sair uma correção.
-- Na web, o navegador bloqueia as chamadas diretas (CORS): a interface web
-  serve para conhecer o aplicativo; para ouvir, use os aplicativos de
-  Windows, Linux ou Android.
-- O Discord Rich Presence funciona só no computador, porque o Discord do
-  celular não expõe esse canal.
+- Na web, o navegador bloqueia as chamadas diretas ao YouTube Music
+  (CORS), então o catálogo passa por proxies CORS públicos, com reserva
+  entre eles. Proxy público pode ficar lento, bater limite de uso ou
+  sair do ar — nesse caso a web mostra o erro e oferece o aplicativo.
+  Só as buscas anônimas passam por proxy: login e importação continuam
+  fora da web, e nenhuma sessão sai do aparelho. Para a experiência
+  completa e estável, use os aplicativos de Windows, Linux ou Android.
+- O Discord Rich Presence funciona apenas no aplicativo de PC, com o
+  Discord aberto no computador. No site não funciona nem com o Discord
+  aberto na mesma máquina (o Discord recusa a conexão vinda do
+  navegador), e no celular o Discord de lá não expõe esse canal.
 - O Muux não é afiliado ao YouTube, ao Google ou ao Discord.
 
 ## Arquitetura

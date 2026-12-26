@@ -70,7 +70,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     cacheLimitMb: 200,
     dataSaverManual: false,
     // Reprodução e fila.
-    autoplayRadio: false,
+    autoplayRadio: true, // ligado por padrão (melhoria nº 6)
     skipExplicit: false,
     videoWhenAvailable: false,
     // Aparência das listas.

@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -19,6 +22,8 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 
 import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -42,11 +47,23 @@ public class MuuxMediaService extends Service {
 
     private MediaSession session;
     private PowerManager.WakeLock wakeLock;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
     private String title = "";
     private String artist = "";
     private String album = "";
     private String artworkUrl = "";
     private Bitmap artwork;
+    // Cache de capas já baixadas (melhoria nº 7): voltar a uma
+    // música ou trocar para a próxima pré-carregada mostra a capa
+    // na hora, sem baixar de novo. Teto de 24 capas.
+    private final Map<String, Bitmap> artworkCache =
+            new LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(
+                        Map.Entry<String, Bitmap> eldest) {
+                    return size() > 24;
+                }
+            };
     private boolean playing;
     private long positionMs;
     private long durationMs;
@@ -79,6 +96,7 @@ public class MuuxMediaService extends Service {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Muux:playback");
             wakeLock.setReferenceCounted(false);
         }
+        audioManager = getSystemService(AudioManager.class);
     }
 
     private void dispatch(String action, double positionSeconds) {
@@ -103,8 +121,15 @@ public class MuuxMediaService extends Service {
             if (title.isEmpty()) { stopSelf(); return START_NOT_STICKY; }
             if (!art.equals(artworkUrl)) {
                 artworkUrl = art;
-                artwork = null;
-                fetchArtwork(art);
+                Bitmap cached = artworkCache.get(art);
+                artwork = cached;
+                if (cached == null) fetchArtwork(art, true);
+            }
+            // Pré-carrega a capa da próxima faixa da fila.
+            String nextArt = intent.getStringExtra("nextArtwork");
+            if (nextArt != null && !nextArt.isEmpty()
+                    && !artworkCache.containsKey(nextArt)) {
+                fetchArtwork(nextArt, false);
             }
         }
         if (title.isEmpty()) { stopSelf(); return START_NOT_STICKY; }
@@ -117,12 +142,7 @@ public class MuuxMediaService extends Service {
             startForeground(NOTIF_ID, notification);
         }
         if (playing) {
-            // NÃO pedir foco de áudio aqui: quem toca é o <audio> do
-            // WebView, que já detém o foco. Pedir de novo no serviço
-            // (a cada mediaUpdate, com listener novo) roubava o foco
-            // do próprio WebView e a música pausava em menos de 1s,
-            // toda vez que o usuário despausava. Perda de foco para
-            // outro app continua pausando pelo próprio WebView.
+            requestFocus();
             if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
         } else if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
@@ -130,26 +150,60 @@ public class MuuxMediaService extends Service {
         return START_STICKY;
     }
 
+    private void requestFocus() {
+        if (audioManager == null) return;
+        AudioManager.OnAudioFocusChangeListener listener = change -> {
+            if (change == AudioManager.AUDIOFOCUS_LOSS
+                    || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                dispatch("pause", -1);
+            }
+        };
+        if (Build.VERSION.SDK_INT >= 26) {
+            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build())
+                    .setOnAudioFocusChangeListener(listener)
+                    .build();
+            audioManager.requestAudioFocus(focusRequest);
+        } else {
+            audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN);
+        }
+    }
 
-    private void fetchArtwork(String url) {
+    private void fetchArtwork(String url, boolean current) {
         if (url == null || url.isEmpty()) return;
         new Thread(() -> {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(8000);
-                try (InputStream in = conn.getInputStream()) {
-                    Bitmap bmp = BitmapFactory.decodeStream(in);
-                    if (bmp != null && url.equals(artworkUrl)) {
-                        artwork = bmp;
-                        updateSession();
-                        NotificationManager nm = getSystemService(NotificationManager.class);
-                        if (nm != null && !title.isEmpty()) {
-                            nm.notify(NOTIF_ID, buildNotification());
+            // Uma nova tentativa em caso de falha: antes, um erro
+            // de rede deixava a notificação sem capa até trocar de
+            // música (melhoria nº 7).
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    HttpURLConnection conn =
+                            (HttpURLConnection) new URL(url).openConnection();
+                    conn.setConnectTimeout(8000);
+                    conn.setReadTimeout(8000);
+                    try (InputStream in = conn.getInputStream()) {
+                        Bitmap bmp = BitmapFactory.decodeStream(in);
+                        if (bmp != null) {
+                            artworkCache.put(url, bmp);
+                            if (current && url.equals(artworkUrl)) {
+                                artwork = bmp;
+                                updateSession();
+                                NotificationManager nm =
+                                        getSystemService(NotificationManager.class);
+                                if (nm != null && !title.isEmpty()) {
+                                    nm.notify(NOTIF_ID, buildNotification());
+                                }
+                            }
+                            return;
                         }
                     }
-                }
-            } catch (Exception ignored) { /* sem capa: notificação segue sem */ }
+                } catch (Exception ignored) { /* tenta de novo abaixo */ }
+                try { Thread.sleep(1200); } catch (InterruptedException e) { return; }
+            }
         }).start();
     }
 
@@ -216,16 +270,22 @@ public class MuuxMediaService extends Service {
     @Override
     public void onDestroy() {
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (audioManager != null && focusRequest != null
+                && Build.VERSION.SDK_INT >= 26) {
+            audioManager.abandonAudioFocusRequest(focusRequest);
+        }
         if (session != null) { session.setActive(false); session.release(); }
         super.onDestroy();
     }
 
     static void update(Context context, String title, String artist, String album,
-                       String artwork, boolean playing, double position, double duration) {
+                       String artwork, String nextArtwork, boolean playing,
+                       double position, double duration) {
         Intent intent = new Intent(context, MuuxMediaService.class)
                 .setAction(ACTION_UPDATE)
                 .putExtra("title", title).putExtra("artist", artist)
                 .putExtra("album", album).putExtra("artwork", artwork)
+                .putExtra("nextArtwork", nextArtwork)
                 .putExtra("playing", playing)
                 .putExtra("position", position).putExtra("duration", duration);
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);

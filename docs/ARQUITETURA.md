@@ -25,6 +25,16 @@ aparelho.
   `window.muuxDesktop`: chamadas de rede sem CORS, download de áudio em
   trechos, fetch restrito da importação e Discord Rich Presence por IPC
   local com o Discord aberto na máquina.
+- **Web/PWA** — sem ponte nativa, o navegador bloqueia a chamada direta
+  ao InnerTube (CORS). A camada de dados (`app/api.js`) tenta então uma
+  fila de proxies CORS públicos, com reserva entre eles: o que responde
+  com JSON do InnerTube vira o preferido da sessão e o que falha entra
+  em espera por 1 minuto. Só chamadas anônimas de catálogo/player
+  passam por proxy — cookie, login e importação nunca. Todos os
+  proxies falhando, a interface mostra o erro e oferece o aplicativo.
+  O Discord não funciona na web: o canal WebSocket local do Discord
+  desktop é depreciado e recusa a conexão vinda do navegador
+  (testado em 2026-12-25); presença é só no aplicativo de PC.
 - **Android** — Capacitor sobre a mesma interface, com o plugin local
   `plugins/muux-login` para login de importação (Spotify/YouTube) em
   WebView e controles de mídia do sistema. A sessão fica só no aparelho.

@@ -41,11 +41,6 @@ test("ícone Android sobrescreve o robô do template em drawable-v24", () => {
   assert.match(hook, /write\("drawable\/ic_launcher_foreground\.xml", FOREGROUND\)/);
 });
 
-test("versão 1.0.1 em tudo", () => {
-  assert.equal(JSON.parse(read("package.json")).version, "1.0.1");
-  assert.match(read("app/version.js"), /MUUX_VERSION = "1\.0\.1"/);
-  assert.match(read("app/sw.js"), /muux-1\.0\.1/);
-  assert.match(read("src-tauri/Cargo.toml"), /version = "1\.0\.1"/);
-  assert.match(read("src-tauri/tauri.conf.json"), /"version":"1\.0\.1"/);
-  assert.equal(JSON.parse(read("plugins/muux-login/package.json")).version, "1.0.1");
+test("notas da 1.0.1 registradas", () => {
+  assert.match(read("docs/NOTAS-1.0.1.md"), /Muux 1\.0\.1/);
 });

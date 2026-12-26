@@ -20,14 +20,18 @@ if (!fs.existsSync(res)) {
   process.exit(0);
 }
 
-// Infinito oficial (src-tauri/icons/icon.png) em viewport 512, escalado para o
-// canvas adaptive de 108 com zona segura central.
+// Infinito oficial (src-tauri/icons/icon.png) em viewport 512.
+// Escala 0.62: o infinito é largo e, maior que isso, as pontas
+// saem da zona segura do adaptive icon (72 de 108dp) e ficam
+// cortadas/grudadas na máscara circular — era o defeito visto
+// na notificação/tela de bloqueio. Com 0.62 ele cabe inteiro,
+// com respiro, igual ao ícone oficial.
 const FOREGROUND = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="512" android:viewportHeight="512">
-    <group android:scaleX="0.82" android:scaleY="0.82"
-        android:translateX="46" android:translateY="46">
+    <group android:scaleX="0.62" android:scaleY="0.62"
+        android:translateX="97" android:translateY="97">
         <path
             android:pathData="M176,176c-52,0 -94,36 -94,80s42,80 94,80c70,0 106,-160 176,-160 52,0 94,36 94,80s-42,80 -94,80c-70,0 -106,-160 -176,-160Z"
             android:strokeWidth="58"
@@ -42,6 +46,7 @@ const ADAPTIVE = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
 </adaptive-icon>
 `;
 
@@ -70,7 +75,23 @@ const written = [
   write("values/ic_launcher_background.xml", BACKGROUND),
 ];
 
-// PNG legados ficam (minSdk 24 resolve por eles abaixo da API 26);
-// launcher moderno usa o adaptive acima.
+// PNG legados: o template do Capacitor traz o ícone genérico nas
+// pastas mipmap-*, e é ele que aparece onde o adaptive não é
+// usado (aparelhos antigos e algumas notificações). Sobrescreve
+// todos com o ícone oficial (src-tauri/icons/icon.png); o Android
+// escala para cada densidade.
+const officialIcon = path.join(root, "src-tauri", "icons", "icon.png");
+if (fs.existsSync(officialIcon)) {
+  for (const density of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) {
+    for (const name of ["ic_launcher.png", "ic_launcher_round.png",
+                        "ic_launcher_foreground.png"]) {
+      const file = path.join(res, `mipmap-${density}`, name);
+      if (fs.existsSync(path.dirname(file))) {
+        fs.copyFileSync(officialIcon, file);
+        written.push(file);
+      }
+    }
+  }
+}
 console.log(
   `android-icon-hook: adaptive icon do Muux gerado (${written.length} arquivos)`);

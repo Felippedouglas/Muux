@@ -40,6 +40,9 @@
       </form>
       <div id="search-suggestions" class="search-suggestions" hidden></div>
     </div>
+    <!-- Só na web (app.js revela): baixar o aplicativo, ao lado do
+         ícone de usuário. No app de PC/Android fica oculto. -->
+    <a id="top-download" class="nav-download" href="https://github.com/Felippedouglas/Muux/releases" rel="noopener" aria-label="Baixar o aplicativo Muux" title="Baixar o aplicativo" hidden><span data-icon="download" aria-hidden="true"></span><span>Baixar app</span></a>
     <button type="button" id="top-user" class="icon-btn nav-settings" aria-label="Abrir menu" title="Menu" aria-haspopup="menu" aria-expanded="false"><span data-icon="user" aria-hidden="true"></span></button>
   </header>
 
@@ -64,6 +67,7 @@
            Explorar). No PC some: logo/home/busca na nav do topo. -->
       <header id="topbar">
         <button type="button" class="logo logo-mobile" data-view="home" aria-label="Muux — ir para a página inicial"><img class="logo-img" src="symbol.svg" alt="" width="720" height="180" draggable="false"></button>
+        <a id="mobile-download" class="nav-download" href="https://github.com/Felippedouglas/Muux/releases" rel="noopener" aria-label="Baixar o aplicativo Muux" title="Baixar o aplicativo" hidden><span data-icon="download" aria-hidden="true"></span><span>Baixar app</span></a>
         <button type="button" id="mobile-user" class="icon-btn nav-settings" aria-label="Abrir menu" title="Menu" aria-haspopup="menu" aria-expanded="false"><span data-icon="user" aria-hidden="true"></span></button>
       </header>
       <section id="view" aria-live="polite"></section>

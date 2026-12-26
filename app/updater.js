@@ -15,10 +15,14 @@ const DOWNLOAD_PREFIX =
   "https://github.com/Felippedouglas/Muux/releases/download/";
 
 // Artefatos publicados em cada release, por plataforma.
+// Aceita os nomes que o workflow de release realmente publica
+// (ex.: Muux_1.0.1_x64-setup.exe, Muux_1.0.1_amd64.AppImage,
+// Muux_1.0.1_amd64.deb, Muux-1.0.1-android.apk) e o esquema
+// Muux-<versão>-<plataforma>.<ext>.
 const ASSET_PATTERNS = {
-  windows: /^Muux-.+-windows-x64\.exe$/i,
-  "linux-appimage": /^Muux-.+-linux-x64\.AppImage$/i,
-  "linux-deb": /^Muux-.+-linux-x64\.deb$/i,
+  windows: /^Muux[-_].+(?:-windows-x64|_x64-setup)\.exe$/i,
+  "linux-appimage": /^Muux[-_].+(?:-linux-x64|_amd64)\.AppImage$/i,
+  "linux-deb": /^Muux[-_].+(?:-linux-x64|_amd64)\.deb$/i,
   android: /^Muux-.+-android\.apk$/i,
   web: /^Muux-.+-web\.zip$/i,
 };

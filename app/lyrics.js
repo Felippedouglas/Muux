@@ -24,8 +24,8 @@ const TIMEOUT_MS = 8000;
 // Suporta [mm:ss], [mm:ss.x], [mm:ss.xx], [mm:ss.xxx] (também com vírgula
 // no lugar do ponto) e vários timestamps na mesma linha
 // ("[00:10.00][01:20.00]Refrão" gera duas linhas). Metadados como [ti:],
-// [ar:], [al:], [by:], [length:] e [offset:] são ignorados (o offset não é
-// aplicado). Timestamps inline de LRC "enhanced" (<mm:ss.xx>) são removidos
+// [ar:], [al:], [by:] e [length:] são ignorados; [offset:] (ms) É
+// aplicado: offset positivo adianta a letra (melhoria nº 9). Timestamps inline de LRC "enhanced" (<mm:ss.xx>) são removidos
 // do texto. Linhas com timestamp e texto vazio são MANTIDAS com text: ""
 // para marcar respiros/pausas na exibição sincronizada. Linhas sem
 // timestamp são descartadas. O resultado é ordenado por tempo.
@@ -35,6 +35,8 @@ const INLINE_TIMESTAMP_RE = /<\d{1,3}:\d{1,2}(?:[.:,]\d{1,3})?>/g;
 
 export function parseLrc(text) {
   if (!text || typeof text !== "string") return [];
+  const offsetMatch = /\[offset:\s*([+-]?\d+)\s*\]/i.exec(text);
+  const offsetSec = offsetMatch ? Number(offsetMatch[1]) / 1000 : 0;
   const lines = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const stamps = [...rawLine.matchAll(TIMESTAMP_RE)];
@@ -48,7 +50,7 @@ export function parseLrc(text) {
       const seconds = Number(stamp[2]);
       const fraction = stamp[3] ? Number(stamp[3].padEnd(3, "0")) / 1000 : 0;
       if (!Number.isFinite(minutes + seconds + fraction)) continue;
-      lines.push({ time: minutes * 60 + seconds + fraction, text: content });
+      lines.push({ time: Math.max(0, minutes * 60 + seconds + fraction - offsetSec), text: content });
     }
   }
   // Ordenação estável: linhas com o mesmo tempo mantêm a ordem original.

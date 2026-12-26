@@ -2664,6 +2664,138 @@ img.page-head-backdrop.is-photo {
 .nav-settings.is-active { background: var(--surface-hover); color: var(--text); }
 #topnav .nav-settings { margin-left: auto; }
 #topbar .nav-settings { margin-left: auto; }
+/* Download do aplicativo (só web): empurra o par download+usuário
+   para a direita, colados um no outro. */
+body.is-web #topbar .nav-download,
+body.is-web #topnav .nav-download { margin-left: auto; }
+body.is-web #topbar .nav-settings,
+body.is-web #topnav .nav-settings { margin-left: 0; }
+.nav-download { text-decoration: none; }
+/* Botão "Baixar app" na barra superior (só web): pílula com texto,
+   largura própria (sem herdar o círculo de 44px do icon-btn). */
+.nav-download {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  height: 40px; padding: 0 16px; border-radius: 999px; margin-right: 6px;
+  background: var(--red-strong); color: #fff;
+  font-size: 14px; font-weight: 700; white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(230, 9, 20, 0.38);
+}
+.nav-download svg { width: 18px; height: 18px; flex: none; }
+.nav-download:hover { background: var(--red-deep); }
+@media (max-width: 560px) {
+  .nav-download { padding: 0 12px; font-size: 13px; margin-right: 2px; }
+}
+/* Modal "Baixar app": mais largo que o modal comum, sem estourar
+   no mobile (100% da largura disponível). */
+#modal.is-download-app { width: min(620px, 100%); position: relative; }
+.download-app-particles {
+  position: absolute; inset: 0; overflow: hidden;
+  border-radius: inherit; pointer-events: none; z-index: 0;
+}
+#modal.is-download-app .modal-head,
+#modal.is-download-app #modal-body { position: relative; z-index: 1; }
+.download-app { display: flex; flex-direction: column; gap: 18px; }
+.download-app-hero {
+  position: relative; overflow: hidden; isolation: isolate;
+  text-align: center; padding: 26px 22px 22px; border-radius: 20px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+/* Pequenas partículas vermelhas subindo no fundo do modal todo:
+   duas camadas de pontinhos (tamanhos/ritmos diferentes) em loop,
+   sem JavaScript. Conteúdo fica acima (z-index). */
+.download-app-particles::before,
+.download-app-particles::after {
+  content: ""; position: absolute; inset: -60% 0 0;
+  z-index: -1; pointer-events: none;
+  background-repeat: repeat;
+  animation: download-particles 14s linear infinite;
+}
+.download-app-particles::before {
+  background-image:
+    radial-gradient(circle, rgba(255, 70, 80, 0.85) 1.4px, transparent 1.6px),
+    radial-gradient(circle, rgba(230, 9, 20, 0.65) 1px, transparent 1.2px),
+    radial-gradient(circle, rgba(255, 120, 128, 0.55) 1.1px, transparent 1.3px);
+  background-size: 130px 170px, 90px 130px, 170px 210px;
+  background-position: 12px 30px, 58px 90px, 96px 8px;
+}
+.download-app-particles::after {
+  background-image:
+    radial-gradient(circle, rgba(230, 9, 20, 0.5) 2px, transparent 2.3px),
+    radial-gradient(circle, rgba(255, 90, 100, 0.45) 1.2px, transparent 1.4px);
+  background-size: 210px 260px, 110px 150px;
+  background-position: 40px 120px, 80px 44px;
+  animation-duration: 22s;
+  animation-direction: reverse;
+}
+@keyframes download-particles {
+  from { transform: translateY(0); }
+  to { transform: translateY(-170px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-app-particles::before,
+  .download-app-particles::after { animation: none; }
+}
+.download-app-logo { height: 46px; margin: 0 auto 12px; display: block; }
+.download-app-hero h3 { font-size: 21px; margin: 0 0 8px; letter-spacing: -0.01em; }
+.download-app-hero p {
+  color: var(--text-2); font-size: 14.5px; line-height: 1.55;
+  margin: 0 auto; max-width: 400px;
+}
+.download-app-chips {
+  display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px;
+  margin-top: 16px;
+}
+.download-app-chips span {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.07); color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.download-app-main { text-align: center; }
+.download-app-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: auto; max-width: 100%; padding: 14px 34px; border-radius: 999px;
+  font-size: 16.5px; font-weight: 700; text-decoration: none;
+  box-shadow: 0 10px 28px rgba(230, 9, 20, 0.35);
+}
+.download-app-meta { color: var(--text-3); font-size: 13px; margin: 12px 0 0; }
+.download-app-detected { color: var(--text-2); font-weight: 600; }
+.download-app-status { color: var(--text-2); font-size: 14.5px; line-height: 1.55; margin: 0; }
+.download-app-github {
+  text-align: center; color: var(--text-2); font-size: 14px;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.download-app-github:hover { color: var(--text); }
+.download-app-others h3 {
+  font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-3); margin: 2px 0 10px;
+}
+.download-app-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .download-app-grid { grid-template-columns: 1fr; } }
+.download-app-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 14px; border-radius: 16px;
+  background: var(--surface-section); color: var(--text);
+  border: 1px solid var(--border-section);
+  text-decoration: none; transition: background 0.15s, transform 0.1s;
+}
+.download-app-card:hover { background: var(--surface-hover); }
+.download-app-card:active { transform: scale(0.98); }
+.download-app-card-badge {
+  flex: none; width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: rgba(230, 9, 20, 0.16); color: #ff5a63;
+  font-weight: 800; font-size: 16px;
+}
+.download-app-row-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.download-app-row-text strong {
+  font-size: 14.5px; display: inline-flex; align-items: center; gap: 8px;
+}
+.download-app-row-text strong svg { color: #ff5a63; flex: none; }
+.download-app-row-text span { color: var(--text-3); font-size: 12.5px; }
 
 .settings-page { max-width: 1080px; margin: 0 auto; }
 .settings-head { margin: 8px 0 20px; }
@@ -3333,7 +3465,7 @@ button:active, .icon-btn:active, .play-btn:active { background-color: rgba(255,2
 @media (max-width: 1023px) {
   #drawer[data-tab="lyrics"] #lyrics-close {
     display: grid; place-items: center;
-    position: absolute; top: calc(10px + var(--safe-top, 0px)); left: 14px;
+    position: absolute; top: calc(24px + var(--safe-top, 0px)); right: 14px; /* melhoria nº 8: minimizar à direita, com respiro da barra de notificações */
     z-index: 3; width: 44px; height: 44px; border-radius: 50%;
     background: rgba(255,255,255,0.12); color: #fff;
   }
@@ -4246,8 +4378,13 @@ button, a, input, select, textarea, label { touch-action: manipulation; }
 }
 #expanded-player { overscroll-behavior-y: contain; scrollbar-width: none; }
 /* No topo, puxar para baixo é do gesto de minimizar (pointermove);
-   dedo para cima continua rolando nativo. Fora do topo, pan-y. */
-#expanded-player.is-at-top { touch-action: pan-up pan-x; }
+   dedo para cima continua rolando nativo. Atenção à semântica:
+   pan-down é o conteúdo descendo com o dedo subindo (rolagem), e
+   pan-up seria o dedo descendo — era o valor errado aqui: ele
+   entregava o puxar para baixo ao navegador (minimizar nunca
+   recebia o gesto) e bloqueava a rolagem com o dedo para cima
+   (tela travada no topo). Fora do topo, pan-y. */
+#expanded-player.is-at-top { touch-action: pan-down pan-x; }
 #expanded-player::-webkit-scrollbar { display: none; }
 .queue-handle {
   flex: none; width: 44px; height: 44px; color: var(--text-3);
@@ -4713,4 +4850,90 @@ body.pref-no-anim #listen-sheet { animation: none; transition: none; }
   #listen-sheet { padding-inline: 16px; }
   #listen-sheet-body .listen-room-card { padding: 16px; }
   #listen-sheet-body .listen-room-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .download-app-chips { gap: 6px; }
+  .download-app-chips span { padding: 5px 8px; font-size: 11.5px; }
+  .download-app-hero { padding: 22px 14px 18px; }
+}
+
+/* ---------- Ouvir junto: visual novo (1.10.1) ---------- */
+.listen-hero {
+  position: relative; overflow: hidden; isolation: isolate;
+  padding: 40px 36px; border-radius: 28px;
+  background:
+    radial-gradient(90% 220% at 100% 0%, rgba(230,9,20,0.5), transparent 55%),
+    radial-gradient(70% 180% at 0% 110%, rgba(230,9,20,0.28), transparent 60%),
+    linear-gradient(150deg, #241014, #141414 70%);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.listen-hero::before, .listen-hero::after {
+  content: ""; position: absolute; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.10); z-index: -1;
+}
+.listen-hero::before { width: 340px; height: 340px; right: -110px; top: -170px;
+  box-shadow: 0 0 0 46px rgba(255,255,255,0.025), 0 0 0 96px rgba(255,255,255,0.018); }
+.listen-hero::after { width: 180px; height: 180px; left: 38%; bottom: -130px; }
+.listen-hero-icon {
+  width: 68px; height: 68px; border-radius: 22px;
+  background: linear-gradient(145deg, #ff2a32, var(--red) 55%, #a80510);
+  box-shadow: 0 16px 36px rgba(230,9,20,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+}
+.listen-hero h2 { font-size: 34px; font-weight: 700; }
+.listen-panel, .listen-room-card {
+  border-radius: 28px; padding: 28px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015)), var(--surface);
+  border: 1px solid rgba(255,255,255,0.09);
+  box-shadow: 0 18px 44px rgba(0,0,0,0.35);
+}
+.listen-setup-col {
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 22px; padding: 24px; align-self: stretch;
+}
+.listen-setup-col h3 { font-size: 18px; letter-spacing: -0.01em; }
+.listen-name-field input, .listen-code-field input {
+  border-radius: 16px; background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,255,255,0.12);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.listen-name-field input:focus, .listen-code-field input:focus {
+  border-color: rgba(230,9,20,0.75);
+  box-shadow: 0 0 0 4px rgba(230,9,20,0.18);
+}
+.listen-code-field input {
+  min-height: 76px; font-size: 38px; font-weight: 700;
+  background:
+    linear-gradient(90deg, transparent calc(25% - 1px), rgba(255,255,255,0.10) calc(25% - 1px), rgba(255,255,255,0.10) 25%, transparent 25%,
+      transparent calc(50% - 1px), rgba(255,255,255,0.10) calc(50% - 1px), rgba(255,255,255,0.10) 50%, transparent 50%,
+      transparent calc(75% - 1px), rgba(255,255,255,0.10) calc(75% - 1px), rgba(255,255,255,0.10) 75%, transparent 75%),
+    rgba(0,0,0,0.35);
+}
+.listen-create {
+  background: linear-gradient(145deg, #ff2a32, var(--red) 60%, #b00611);
+  box-shadow: 0 14px 30px rgba(230,9,20,0.38), inset 0 1px 0 rgba(255,255,255,0.3);
+  min-height: 58px; font-size: 16px;
+}
+.listen-create:hover { transform: translateY(-1px) scale(1.01); }
+.listen-create:active { transform: scale(0.99); }
+.listen-join { min-height: 58px; font-size: 16px; background: rgba(255,255,255,0.09); }
+.listen-join:hover { background: rgba(255,255,255,0.15); transform: translateY(-1px); }
+.listen-divider span {
+  background: var(--surface); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 50%; width: 34px; height: 34px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#listen-sheet {
+  border-radius: 28px; border: 1px solid rgba(255,255,255,0.12);
+  background: #161618;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.10);
+  padding: 10px 26px 28px;
+}
+.listen-sheet-head h2 { font-size: 23px; letter-spacing: -0.01em; }
+#listen-sheet-body { gap: 16px; }
+@media (max-width: 560px) {
+  .listen-hero { padding: 28px 22px; }
+  .listen-panel, .listen-room-card { padding: 20px; }
+  .listen-setup-col { padding: 18px; }
 }

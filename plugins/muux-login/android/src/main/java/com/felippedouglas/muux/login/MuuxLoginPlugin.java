@@ -257,7 +257,7 @@ public class MuuxLoginPlugin extends Plugin {
         }
         MuuxMediaService.update(getContext(), title,
                 call.getString("artist", ""), call.getString("album", ""),
-                call.getString("artwork", ""),
+                call.getString("artwork", ""), call.getString("nextArtwork", ""),
                 Boolean.TRUE.equals(call.getBoolean("playing", false)),
                 call.getDouble("position", 0.0), call.getDouble("duration", 0.0));
         call.resolve();
